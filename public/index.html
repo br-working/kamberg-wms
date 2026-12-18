@@ -17,7 +17,7 @@ main{padding:12px;max-width:640px;margin:auto;padding-bottom:80px}
 .btn.g{background:var(--c);color:var(--t);border:1px solid #cfd3d8}.btn.k{background:var(--g)}.btn.s{padding:10px;font-size:15px;width:auto;margin:0}.btn[disabled]{opacity:.45}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--c);border:0;border-radius:16px;padding:18px 12px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:130px;font-size:16px}
 .tile span{font-size:34px}.tile small{color:var(--m)}.tile[disabled]{opacity:.45}.tile.a{background:var(--r);color:#fff}.tile.a small{color:#fddede}
-.card{background:var(--c);border-radius:14px;padding:14px;margin:10px 0}.m{color:var(--m);font-size:14px}.ok{color:var(--g)}
+.card{background:var(--c);border-radius:14px;padding:14px;margin:10px 0}.m{color:var(--m);font-size:14px}.ok{color:var(--g)}.err{color:var(--r)}
 input,select,textarea{width:100%;padding:12px;font-size:16px;border:1px solid #c5cad1;border-radius:10px;margin:4px 0;background:#fff}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.btn.s,.row>.x{flex:0 0 auto}
 .big{font-size:30px;font-weight:800;letter-spacing:.5px}
@@ -48,7 +48,7 @@ input,select,textarea{width:100%;padding:12px;font-size:16px;border:1px solid #c
 </style>
 </head>
 <body>
-<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v2</small></header>
+<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v3</small></header>
 <main id="app"></main>
 <div id="toast"></div><div id="print"></div>
 <script>
@@ -85,25 +85,38 @@ const shipLb=s=>`<div class="lb pal"><div class="top">${logo}<span>${D()}</span>
 function home(){show(`<div class="tiles">
 <button class="tile a" onclick="recv()"><span>📦</span><b>Прийом товару</b><small>маркування · палети · інформація</small></button>
 <button class="tile" onclick="admin()"><span>⚙️</span><b>Адмінка</b><small>товари · накладні · склади</small></button>
-<button class="tile" disabled><span>🚚</span><b>Відвантаження</b><small>скоро</small></button>
+<button class="tile" onclick="stock()"><span>📊</span><b>Залишки</b><small>наш склад і філії</small></button>
 <button class="tile" disabled><span>📋</span><b>Інвентаризація</b><small>скоро</small></button></div>`)}
 function recv(){show(bar('Прийом товару','home()')+`
 <button class="btn" onclick="mark()">① Маркування коробок<br><small style="font-weight:400">друк наклейок на кожну коробку</small></button>
 <button class="btn" onclick="pal()">② Палети<br><small style="font-weight:400">коробки → палета → склад</small></button>
-<button class="btn g" onclick="info()">③ Інформація<br><small style="font-weight:400;color:#6b7280">скан будь-чого — що це і де</small></button>`)}
+<button class="btn g" onclick="info()">③ Інформація<br><small style="font-weight:400;color:#6b7280">скан будь-чого — що це і де</small></button>
+<button class="btn g" onclick="stock()">④ Залишки<br><small style="font-weight:400;color:#6b7280">чистий залишок і склади призначення</small></button>`)}
 // ---- ① Маркування ----
 const mark=go(async()=>{const rs=await api('receipt.list');show(bar('Маркування','recv()')+`<p class="m">Оберіть прихідну накладну:</p>`+
- (rs.map(r=>`<button class="btn g" style="text-align:left" onclick="markR(${r.id})"><b>№ ${esc(r.number)}</b> <span class="m">${r.created.slice(0,10)}</span><div class="pg"><i style="width:${Math.min(100,r.marked/r.expected*100)}%"></i></div><span class="m">промарковано ${r.marked} з ${r.expected} шт</span></button>`).join('')||'<div class="hint">Накладних ще немає. Додайте в Адмінці → Накладні.</div>'))});
+ (rs.map(r=>`<button class="btn g" style="text-align:left" onclick="markR(${r.id})"><b>№ ${esc(r.number)}</b> <span class="m">${r.created.slice(0,10)}</span> ${r.status&&r.status!=='open'?'<span class="badge shipped">завершено</span>':''}<div class="pg"><i style="width:${Math.min(100,r.marked/r.expected*100)}%"></i></div><span class="m">промарковано ${r.marked} з ${r.expected} шт</span></button>`).join('')||'<div class="hint">Накладних ще немає. Додайте в Адмінці → Накладні.</div>'))});
 let _rc=0;
-const markR=go(async id=>{_rc=id;const d=await api('receipt.get',{id});show(bar('Накладна № '+esc(d.receipt.number),'mark()')+d.lines.map(l=>{const left=l.expected-l.marked;return `<div class="card"><b>${esc(l.name)}</b><div class="m">${esc(l.sku)}</div>
+const markR=go(async id=>{_rc=id;const d=await api('receipt.get',{id}),R=d.receipt,fin=R.status&&R.status!=='open';
+ show(bar('Накладна № '+esc(R.number),'mark()')+(fin?`<div class="hint">✔ Прихід завершено${R.status==='done_diff'?' <b>з розбіжністю</b>: '+esc(R.note):' — все зійшлось'}</div>`:`<button class="btn k" onclick="finishR(${id})">🏁 Закінчили контейнер</button>`)+
+ d.lines.map(l=>{const left=l.expected-l.marked,i=l.product_id;return `<div class="card"><b>${esc(l.name)}</b><div class="m">${esc(l.sku)}</div>
 <div class="pg"><i style="width:${Math.min(100,l.marked/l.expected*100)}%"></i></div>
-<div>Має прийти <b>${l.expected}</b> · промарковано <b class="${left<=0?'ok':''}">${l.marked}</b>${left>0?` · залишилось <b>${left}</b>`:' ✓'}</div>
-${left>0?`<input type="number" inputmode="numeric" id="pb${l.product_id}" placeholder="Скільки шт в ОДНІЙ коробці?" oninput="calc(${l.product_id},${left})"><div class="m" id="cb${l.product_id}"></div>
-<button class="btn" id="mb${l.product_id}" disabled onclick="doMark(${l.product_id})">🖨 Друкувати наклейки</button>`:''}
-${l.marked?`<button class="btn g s" onclick="reprint(${l.product_id})">Передрукувати наклейки</button>`:''}</div>`}).join(''))});
-function calc(pid,left){const v=+$('#pb'+pid).value,n=Math.ceil(left/v);$('#mb'+pid).disabled=!(v>0);$('#cb'+pid).innerHTML=v>0?`Буде <b>${n}</b> коробок${left%v?`, остання на <b>${left%v}</b> шт`:''} → ${n} наклейок`:'';if(v>0)$('#mb'+pid).textContent='🖨 Друкувати '+n+' наклейок'}
-const doMark=go(async pid=>{const bx=await api('mark',{receipt_id:_rc,product_id:pid,per_box:$('#pb'+pid).value});printLabels(bx.map(boxLb));toast('Створено наклейок: '+bx.length,1);setTimeout(()=>markR(_rc),800)});
-const reprint=go(async pid=>printLabels((await api('boxes.list',{receipt_id:_rc,product_id:pid})).map(boxLb)));
+<div>Має прийти <b>${l.expected}</b> · промарковано <b class="${left<=0?'ok':''}">${l.marked}</b>${left>0?` · залишилось <b>${left}</b>`:left<0?` · <b class="err">зайве ${-left}</b>`:' ✓'}</div>
+${fin?'':`<div class="m" style="margin-top:8px">Скільки штук маркуємо зараз (можна змінити, якщо приїхало інакше):</div><input type="number" inputmode="numeric" id="pt${i}" value="${left>0?left:''}" oninput="calc(${i})">
+<input type="number" inputmode="numeric" id="pb${i}" placeholder="Скільки шт в ОДНІЙ коробці?" oninput="calc(${i})"><div class="m" id="cb${i}"></div>
+<button class="btn" id="mb${i}" disabled onclick="doMark(${i})">🖨 Друкувати наклейки</button>`}
+${l.marked?`<button class="btn g s" onclick="reprint(${i})">Передрукувати наклейки</button>`:''}</div>`}).join(''))});
+function calc(i){const v=+$('#pb'+i).value,t=+$('#pt'+i).value,ok=v>0&&t>0,n=Math.ceil(t/v);$('#mb'+i).disabled=!ok;$('#cb'+i).innerHTML=ok?`Буде <b>${n}</b> коробок${t%v?`, остання на <b>${t%v}</b> шт`:''}`:'';if(ok)$('#mb'+i).textContent='🖨 Друкувати '+n+' наклейок'}
+const doMark=go(async i=>{const bx=await api('mark',{receipt_id:_rc,product_id:i,per_box:$('#pb'+i).value,total:$('#pt'+i).value});printLabels(bx.map(boxLb));toast('Створено наклейок: '+bx.length,1);setTimeout(()=>markR(_rc),800)});
+const reprint=go(async i=>printLabels((await api('boxes.list',{receipt_id:_rc,product_id:i})).map(boxLb)));
+// Закінчили контейнер: перевірка
+const finishR=go(async id=>{const c=await api('receipt.check',{id});show(bar('Закінчити контейнер','markR('+id+')')+
+ `<div class="card"><b>Накладна № ${esc(c.receipt.number)}</b>${c.lines.map(l=>`<div class="li"><span>${esc(l.name)}<br><span class="m">за накладною ${l.expected} · промарковано ${l.marked}</span></span><b class="${l.diff?'err':'ok'}">${l.diff?(l.diff<0?'недостача '+(-l.diff):'зайве '+l.diff):'✓'}</b></div>`).join('')}</div>`+
+ (c.looseN?`<div class="lg n">✗ Коробок без палети: ${c.looseN} (${c.loose.slice(0,5).map(x=>x.code).join(', ')}${c.looseN>5?'…':''}). Припишіть їх до палет.</div>`:'')+
+ (c.openP.length?`<div class="lg n">✗ Не закриті палети: ${c.openP.join(', ')}</div>`:'')+
+ (c.ok?`<div class="lg y">✓ Все зійшлось з накладною</div><button class="btn k" onclick="doFinish(${id})">✔ Завершити прихід</button>`
+ :c.blocked?`<div class="hint">Усуньте проблеми вище й поверніться сюди.</div>`
+ :`<div class="lg n">⚠ Кількість не збігається з накладною</div><div class="hint">Напишіть уточнення — чому розбіжність. Без нього прихід не завершити.</div><textarea id="fnote" rows="3" placeholder="Напр.: недовезли 2 коробки, акт №…"></textarea><button class="btn" onclick="doFinish(${id})">Завершити з розбіжністю</button>`))});
+const doFinish=go(async id=>{const n=$('#fnote');await api('receipt.finish',{id,note:n?n.value:''});toast('Прихід завершено — товар оприбутковано',1);markR(id)});
 // ---- ② Палети ----
 let CP=null,pend=null,MIX=false,LOG=[],WH=[];
 function pal(){show(bar('Палети','recv()')+`<div id="pv"></div>`+camHTML()+`<div id="lg"></div>
@@ -126,14 +139,15 @@ function palRender(s){const p=s.pallet,st={open:'відкрита',closed:'за�
 ${s.items.map(i=>`<div><b>${esc(i.name)}</b> <span class="m">${i.qty} шт · ${i.boxes} кор.</span></div>`).join('')||'<div class="hint">Палета порожня. Скануйте коробки — по черзі «коробка → палета» або спочатку палету, потім коробки.</div>'}
 ${p.status==='open'&&s.tot.boxes?`<button class="btn k" onclick="closeP()">✔ Закрити палету</button>`:''}
 ${p.status==='closed'?`<div class="hint"><b>Куди відправити?</b> Натисніть склад або скануйте його штрихкод.</div>${WH.map(w=>`<button class="btn" onclick="doShip('${w.code}')">▶ ${esc(w.name)}</button>`).join('')||'<div class="m">Складів немає — додайте в Адмінці.</div>'}`:''}
-${p.status==='shipped'?`<button class="btn" onclick="printLabels([shipLb(PS)])">🖨 Друкувати наклейку ще раз</button>`:''}
+${p.status==='shipped'?`<div class="hint">Товар списано з нашого складу й числиться на складі <b>${esc(p.dest)}</b>.</div><button class="btn" onclick="printLabels([shipLb(PS)])">🖨 Друкувати наклейку ще раз</button><button class="btn g s" style="width:100%" onclick="unshipP()">↩ Скасувати відправку</button>`:''}
 <button class="btn g s" style="width:100%;margin-top:8px" onclick="printLabels([palLb('${p.code}')])">🖨 Штрихкод палети</button>
 <button class="btn g s" style="width:100%;margin-top:8px" onclick="palHome()">← До списку палет</button></div>
 ${s.boxes.length?`<div class="card"><b>Коробки на палеті</b>${s.boxes.map(b=>`<div class="li"><span>${b.code} <span class="m">${b.qty} шт</span></span>${p.status==='open'?`<button class="x" onclick="rmB('${b.code}')">✕</button>`:''}</div>`).join('')}</div>`:''}`;PS=s}
 let PS=null;
 const closeP=go(async()=>{palRender(await api('pallet.close',{pallet:CP}));log('Палету закрито — оберіть склад',1)});
+const unshipP=go(async()=>{if(!confirm('Скасувати відправку? Товар знову стане на нашому складі.'))return;palRender(await api('pallet.unship',{pallet:CP}));log('Відправку скасовано',1)});
 const rmB=go(async c=>{palRender(await api('pallet.remove',{box:c}));log('Знято з палети '+c,1)});
-const doShip=go(async w=>{const s=await api('pallet.ship',{pallet:CP,wh:w});palRender(s);log('Відправлено → '+s.pallet.dest,1);printLabels([shipLb(s)])});
+const doShip=go(async w=>{const s=await api('pallet.ship',{pallet:CP,wh:w});palRender(s);log('Відправлено → '+s.pallet.dest+' · списано з нашого складу',1);printLabels([shipLb(s)])});
 // ---- ③ Інформація ----
 function info(){show(bar('Інформація','recv()')+camHTML()+`<div id="iv"></div>`);onScan=showInfo}
 const showInfo=async c=>{const d=await api('info',{code:c});beep(1);let h='';
@@ -141,6 +155,13 @@ const showInfo=async c=>{const d=await api('info',{code:c});beep(1);let h='';
  if(d.type==='pallet')h=`<div class="card"><div class="big">${d.pallet.code}</div><p class="m">${d.pallet.status}${d.pallet.dest?' → '+esc(d.pallet.dest):''}</p><div class="stats"><div><b>${d.tot.boxes}</b>коробок</div><div><b>${d.tot.qty}</b>штук</div></div>${d.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')}</div>`;
  if(d.type==='wh')h=`<div class="card"><div class="big">${esc(d.wh.name)}</div><b>Історія переміщень</b>${d.moves.map(m=>`<div class="li"><div>${m.ts.slice(0,16)} · <b>${m.pallet_code}</b><br><span class="m">${esc(m.content||'')}</span></div></div>`).join('')||'<p class="m">Поки немає</p>'}</div>`;
  $('#iv').innerHTML=h};
+// ---- Залишки ----
+const stock=go(async()=>{const d=await api('stock'),g={};d.dest.forEach(r=>(g[r.wh]=g[r.wh]||[]).push(r));
+ const neg=d.main.some(r=>r.posted-r.shipped<0),pend=d.main.some(r=>r.pending);
+ show(bar('Залишки','home()')+`<div class="card"><b>Наш склад — чистий залишок</b><div class="m">= прийнято (завершені контейнери) − відправлено на інші склади</div>
+${d.main.map(r=>{const net=r.posted-r.shipped;return `<div class="li"><span><b>${esc(r.name)}</b><br><span class="m">прийнято ${r.posted} · відправлено ${r.shipped}${r.pending?` · у контейнері (не завершено) ${r.pending}`:''}</span></span><span style="text-align:right"><b class="${net<0?'err':''}" style="font-size:22px">${net}</b>${r.pending?`<br><span class="m">фактично ${net+r.pending}</span>`:''}</span></div>`}).join('')||'<p class="m">Руху ще не було</p>'}
+${neg||pend?`<div class="hint">${neg?'Мінус — це нормально, поки контейнер не завершено: переміщення вже відправлені, а прихід ще не оприбутковано. ':''}Після кнопки «Закінчили контейнер» залишок вирівнюється.</div>`:''}</div>`+
+ Object.keys(g).map(w=>`<div class="card"><b>📍 ${esc(w)}</b>${g[w].map(r=>`<div class="li"><span>${esc(r.name)}<br><span class="m">${r.boxes} кор.</span></span><b style="font-size:20px">${r.qty}</b></div>`).join('')}</div>`).join(''))});
 // ---- Адмінка ----
 let AT='p',PR=[],EP=0;
 function admin(){if(!PIN){show(bar('Адмінка','home()')+`<div class="card"><input id="pin" type="password" inputmode="numeric" placeholder="PIN адміна"><button class="btn" onclick="PIN=$('#pin').value;sessionStorage.pin=PIN;admin()">Увійти</button></div>`);return}adm(AT)}
@@ -151,13 +172,17 @@ const adm=go(async t=>{AT=t;PR=await api('product.list');const ws=await api('wh.
  if(t==='w')b=`<div class="card"><b>Новий склад</b><input id="wc" placeholder="Код латиницею (BORODYANKA)"><input id="wn" placeholder="Назва (Бородянка)"><button class="btn" onclick="saveW()">Додати склад</button></div>
 <div class="card"><b>Склади</b>${ws.map(w=>`<div class="li"><span>${esc(w.name)}<br><span class="m">${w.code}</span></span><button class="btn s" onclick='printLabels([whLb(${JSON.stringify(w)})])'>🖨</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`;
  if(t==='r'){const rs=await api('receipt.list');b=`<div class="card"><b>Нова прихідна накладна</b><input id="rn" placeholder="Номер накладної"><datalist id="pl">${PR.map(p=>`<option value="${esc(p.sku)} · ${esc(p.name)}">`).join('')}</datalist><div id="rl"></div><button class="btn g" onclick="addL()">+ Рядок товару</button><button class="btn" onclick="saveR()">Зберегти накладну</button></div>
-<div class="card"><b>Накладні</b>${rs.map(r=>`<div class="li"><span>№ ${esc(r.number)}<br><span class="m">${r.expected} шт · промарковано ${r.marked}</span></span><button class="x" onclick="delR(${r.id})">✕</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
- show(bar('Адмінка','home()')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b);
+<div class="card"><b>Накладні</b>${rs.map(r=>`<div class="li"><span>№ ${esc(r.number)}<br><span class="m">${r.expected} шт · промарковано ${r.marked}</span></span>${r.status&&r.status!=='open'?`<button class="btn s g" onclick="reopenR(${r.id})">↩</button>`:''}<button class="x" onclick="delR(${r.id})">✕</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
+ if(t==='s')b=`<div class="card"><b class="err">Очистити всю історію</b><p class="m">Видаляє всі накладні, коробки, палети й переміщення. Нумерація почнеться з нуля, тому всі старі (тестові) наклейки перестануть працювати. Скасувати не можна.</p>
+<label class="m"><input type="checkbox" id="wall" style="width:auto"> Також видалити товари й склади</label><input id="wt" placeholder="Напишіть слово ОЧИСТИТИ"><button class="btn" onclick="wipe()">🗑 Очистити</button></div>`;
+ show(bar('Адмінка','home()')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b);
  if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
 const editP=id=>{EP=id;adm('p')};
 const saveP=go(async()=>{await api('product.save',{id:EP||undefined,sku:$('#sku').value,name:$('#nm').value});EP=0;toast('Збережено',1);adm('p')});
 const impP=go(async()=>{const r=await api('product.import',{text:$('#imp').value});toast('Завантажено: '+r.count,1);adm('p')});
 const saveW=go(async()=>{await api('wh.save',{code:$('#wc').value,name:$('#wn').value});toast('Склад додано',1);adm('w')});
+const reopenR=go(async id=>{if(!confirm('Відкрити прихід знову?'))return;await api('receipt.reopen',{id});adm('r')});
+const wipe=go(async()=>{if($('#wt').value.trim().toUpperCase()!=='ОЧИСТИТИ')throw new Error('Напишіть слово ОЧИСТИТИ');if(!confirm('Точно видалити всю історію?'))return;await api('wipe',{all:$('#wall').checked});CP=null;pend=null;LOG=[];toast('Все очищено',1);adm('s')});
 const delR=go(async id=>{if(!confirm('Видалити накладну?'))return;await api('receipt.del',{id});adm('r')});
 function addL(){$('#rl').insertAdjacentHTML('beforeend',`<div class="row"><input list="pl" placeholder="Товар (артикул чи назва)"><input type="number" inputmode="numeric" placeholder="шт" style="max-width:90px"><button class="x" onclick="this.parentNode.remove()">✕</button></div>`)}
 const saveR=go(async()=>{const lines=[...document.querySelectorAll('#rl .row')].map(r=>{const p=PR.find(x=>x.sku+' · '+x.name===r.children[0].value);if(!p)throw new Error('Оберіть товар зі списку підказок');return{product_id:p.id,qty:+r.children[1].value}}).filter(l=>l.qty>0);await api('receipt.save',{number:$('#rn').value,lines});toast('Накладну збережено',1);adm('r')});

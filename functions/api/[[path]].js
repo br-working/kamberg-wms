@@ -1,6 +1,6 @@
 // KAMBERG WMS v2 — API (Cloudflare Pages Functions + D1, binding: DB)
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
-const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'wh.save']);
+const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'receipt.reopen', 'wipe', 'wh.save']);
 const all = async (db, sql, ...p) => (await db.prepare(sql).bind(...p).all()).results;
 const one = async (db, sql, ...p) => (await all(db, sql, ...p))[0];
 
@@ -14,7 +14,29 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS warehouses(code TEXT PRIMARY KEY, name TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY AUTOINCREMENT, pallet_code TEXT NOT NULL, wh_code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP)',
 ];
+const MIGR = [
+  "ALTER TABLE receipts ADD COLUMN status TEXT DEFAULT 'open'",
+  'ALTER TABLE receipts ADD COLUMN note TEXT',
+  'ALTER TABLE receipts ADD COLUMN finished TEXT',
+];
 let ready = false;
+
+// Перевірка приходу: чи зійшлось з накладною
+async function check(db, id) {
+  const receipt = await one(db, 'SELECT * FROM receipts WHERE id=?', id);
+  if (!receipt) throw new Error('Накладну не знайдено');
+  const lines = await all(db, `SELECT p.name,p.sku,l.qty expected,
+    COALESCE((SELECT SUM(qty) FROM boxes WHERE receipt_id=l.receipt_id AND product_id=l.product_id),0) marked
+    FROM receipt_lines l JOIN products p ON p.id=l.product_id WHERE l.receipt_id=?`, id);
+  lines.forEach((l) => (l.diff = l.marked - l.expected));
+  const loose = await all(db, 'SELECT code FROM boxes WHERE receipt_id=? AND pallet_code IS NULL ORDER BY id LIMIT 30', id);
+  const looseN = (await one(db, 'SELECT COUNT(*) c FROM boxes WHERE receipt_id=? AND pallet_code IS NULL', id)).c;
+  const openP = (await all(db, `SELECT DISTINCT pl.code FROM boxes b JOIN pallets pl ON pl.code=b.pallet_code
+    WHERE b.receipt_id=? AND pl.status='open'`, id)).map((x) => x.code);
+  const diffs = lines.filter((l) => l.diff !== 0).length;
+  const blocked = !!(looseN || openP.length);
+  return { receipt, lines, loose, looseN, openP, diffs, blocked, ok: !diffs && !blocked };
+}
 
 async function summary(db, code) {
   const pallet = await one(db, 'SELECT * FROM pallets WHERE code=?', code);
@@ -82,8 +104,10 @@ const H = {
     const l = await one(db, 'SELECT qty FROM receipt_lines WHERE receipt_id=? AND product_id=?', b.receipt_id, b.product_id);
     if (!l) throw new Error('Немає такого рядка в накладній');
     const m = await one(db, 'SELECT COALESCE(SUM(qty),0) s, COALESCE(MAX(id),0) mx FROM boxes WHERE receipt_id=? AND product_id=?', b.receipt_id, b.product_id);
-    let left = l.qty - m.s;
-    if (left <= 0) throw new Error('Цей товар вже повністю промарковано');
+    const rc = await one(db, 'SELECT status FROM receipts WHERE id=?', b.receipt_id);
+    if (!rc || (rc.status && rc.status !== 'open')) throw new Error('Прихід завершено — маркування закрите');
+    let left = parseInt(b.total) || l.qty - m.s;
+    if (left <= 0) throw new Error('Вкажіть, скільки штук маркуємо');
     const st = [];
     while (left > 0) {
       const q = Math.min(per, left);
@@ -94,6 +118,44 @@ const H = {
     await db.batch(st);
     return all(db, `SELECT b.code,b.qty,p.name,p.sku FROM boxes b JOIN products p ON p.id=b.product_id
       WHERE b.receipt_id=? AND b.product_id=? AND b.id>? ORDER BY b.id`, b.receipt_id, b.product_id, m.mx);
+  },
+  'receipt.check': (db, b) => check(db, b.id),
+  'receipt.finish': async (db, b) => {
+    const c = await check(db, b.id);
+    if (c.receipt.status && c.receipt.status !== 'open') throw new Error('Прихід вже завершено');
+    if (c.blocked) throw new Error('Спершу приберіть коробки без палети / закрийте палети');
+    const note = (b.note || '').trim();
+    if (c.diffs && !note) throw new Error('Є розбіжності — напишіть уточнення');
+    await db.prepare('UPDATE receipts SET status=?,note=?,finished=CURRENT_TIMESTAMP WHERE id=?').bind(c.diffs ? 'done_diff' : 'done', note || null, b.id).run();
+    return c;
+  },
+  'receipt.reopen': async (db, b) => {
+    await db.prepare("UPDATE receipts SET status='open',note=NULL,finished=NULL WHERE id=?").bind(b.id).run();
+    return { ok: 1 };
+  },
+  // Залишки: наш склад (облік і фактично) + склади призначення
+  stock: async (db) => ({
+    main: await all(db, `SELECT p.name,p.sku,
+      COALESCE(SUM(CASE WHEN COALESCE(r.status,'open')<>'open' THEN b.qty END),0) posted,
+      COALESCE(SUM(CASE WHEN COALESCE(r.status,'open')='open' THEN b.qty END),0) pending,
+      COALESCE(SUM(CASE WHEN pl.status='shipped' THEN b.qty END),0) shipped
+      FROM boxes b JOIN products p ON p.id=b.product_id JOIN receipts r ON r.id=b.receipt_id
+      LEFT JOIN pallets pl ON pl.code=b.pallet_code GROUP BY p.id ORDER BY p.name`),
+    dest: await all(db, `SELECT w.name wh,p.name,p.sku,SUM(b.qty) qty,COUNT(*) boxes
+      FROM boxes b JOIN pallets pl ON pl.code=b.pallet_code AND pl.status='shipped'
+      JOIN moves m ON m.pallet_code=pl.code JOIN warehouses w ON w.code=m.wh_code JOIN products p ON p.id=b.product_id
+      GROUP BY w.code,p.id ORDER BY w.name,p.name`),
+  }),
+  'pallet.unship': async (db, b) => {
+    await db.batch([db.prepare("UPDATE pallets SET status='closed',dest=NULL WHERE code=? AND status='shipped'").bind(b.pallet),
+      db.prepare('DELETE FROM moves WHERE pallet_code=?').bind(b.pallet)]);
+    return summary(db, b.pallet);
+  },
+  wipe: async (db, b) => {
+    const t = ['moves', 'boxes', 'pallets', 'receipt_lines', 'receipts', ...(b.all ? ['products', 'warehouses'] : [])];
+    await db.batch(t.map((x) => db.prepare('DELETE FROM ' + x)));
+    try { await db.prepare('DELETE FROM sqlite_sequence WHERE name IN (' + t.map(() => '?').join(',') + ')').bind(...t).run(); } catch {}
+    return { ok: 1 };
   },
   'pallet.list': (db) => all(db, `SELECT p.code,p.status,COUNT(b.id) boxes,COALESCE(SUM(b.qty),0) qty
     FROM pallets p LEFT JOIN boxes b ON b.pallet_code=p.code WHERE p.status IN ('open','closed')
@@ -168,7 +230,11 @@ export async function onRequestPost({ request, env, params }) {
   const h = H[a];
   if (!h) return J({ error: 'Невідомий запит' }, 404);
   try {
-    if (!ready) { await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))); ready = true; }
+    if (!ready) {
+      await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+      for (const q of MIGR) { try { await env.DB.prepare(q).run(); } catch {} }
+      ready = true;
+    }
     return J(await h(env.DB, b));
   } catch (e) { return J({ error: e.message }, 400); }
 }
