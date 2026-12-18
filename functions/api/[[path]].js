@@ -1,6 +1,6 @@
 // KAMBERG WMS v2 — API (Cloudflare Pages Functions + D1, binding: DB)
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
-const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'receipt.reopen', 'wipe', 'wh.save']);
+const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'receipt.reopen', 'wipe', 'loc.gen', 'loc.del', 'wh.save']);
 const all = async (db, sql, ...p) => (await db.prepare(sql).bind(...p).all()).results;
 const one = async (db, sql, ...p) => (await all(db, sql, ...p))[0];
 
@@ -12,12 +12,14 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pallets(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, status TEXT DEFAULT \'open\', dest TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS boxes(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, product_id INTEGER NOT NULL, receipt_id INTEGER NOT NULL, qty INTEGER NOT NULL, pallet_code TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS warehouses(code TEXT PRIMARY KEY, name TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS locations(code TEXT PRIMARY KEY)',
   'CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY AUTOINCREMENT, pallet_code TEXT NOT NULL, wh_code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP)',
 ];
 const MIGR = [
   "ALTER TABLE receipts ADD COLUMN status TEXT DEFAULT 'open'",
   'ALTER TABLE receipts ADD COLUMN note TEXT',
   'ALTER TABLE receipts ADD COLUMN finished TEXT',
+  'ALTER TABLE pallets ADD COLUMN loc TEXT',
 ];
 let ready = false;
 
@@ -108,12 +110,9 @@ const H = {
     if (!rc || (rc.status && rc.status !== 'open')) throw new Error('Прихід завершено — маркування закрите');
     let left = parseInt(b.total) || l.qty - m.s;
     if (left <= 0) throw new Error('Вкажіть, скільки штук маркуємо');
-    const st = [];
-    while (left > 0) {
-      const q = Math.min(per, left);
-      st.push(db.prepare('INSERT INTO boxes(product_id,receipt_id,qty) VALUES(?,?,?)').bind(b.product_id, b.receipt_id, q));
-      left -= q;
-    }
+    const st = [], vals = [], pid = parseInt(b.product_id), rid = parseInt(b.receipt_id);
+    while (left > 0) { const q = Math.min(per, left); vals.push(`(${pid},${rid},${q})`); left -= q; }
+    for (let i = 0; i < vals.length; i += 300) st.push(db.prepare('INSERT INTO boxes(product_id,receipt_id,qty) VALUES ' + vals.slice(i, i + 300).join(',')));
     st.push(db.prepare("UPDATE boxes SET code='B'||printf('%07d',id) WHERE code IS NULL"));
     await db.batch(st);
     return all(db, `SELECT b.code,b.qty,p.name,p.sku FROM boxes b JOIN products p ON p.id=b.product_id
@@ -152,11 +151,69 @@ const H = {
     return summary(db, b.pallet);
   },
   wipe: async (db, b) => {
-    const t = ['moves', 'boxes', 'pallets', 'receipt_lines', 'receipts', ...(b.all ? ['products', 'warehouses'] : [])];
+    const t = ['moves', 'boxes', 'pallets', 'receipt_lines', 'receipts', ...(b.all ? ['products', 'warehouses', 'locations'] : [])];
     await db.batch(t.map((x) => db.prepare('DELETE FROM ' + x)));
     try { await db.prepare('DELETE FROM sqlite_sequence WHERE name IN (' + t.map(() => '?').join(',') + ')').bind(...t).run(); } catch {}
     return { ok: 1 };
   },
+  // Прийняти палету на наш склад
+  'pallet.store': async (db, b) => {
+    const s = await summary(db, b.pallet);
+    if (s.pallet.status === 'shipped') throw new Error('Палета вже відправлена');
+    if (!s.items.length) throw new Error('Палета порожня');
+    await db.prepare("UPDATE pallets SET status='stored' WHERE code=?").bind(b.pallet).run();
+    return summary(db, b.pallet);
+  },
+  'pallet.assign': async (db, b) => {
+    const s = await summary(db, b.pallet), st = s.pallet.status;
+    if (st === 'open') throw new Error('Спершу закрийте палету');
+    if (st === 'shipped') throw new Error('Палета вже відправлена');
+    if (!s.items.length) throw new Error('Палета порожня');
+    if (!(await one(db, 'SELECT code FROM locations WHERE code=?', b.loc))) throw new Error('Такого місця немає: ' + b.loc);
+    const occ = await one(db, "SELECT code FROM pallets WHERE loc=? AND status='stored' AND code<>?", b.loc, b.pallet);
+    if (occ) throw new Error('Місце ' + b.loc.slice(2) + ' зайняте палетою ' + occ.code);
+    await db.prepare("UPDATE pallets SET status='stored',loc=? WHERE code=?").bind(b.loc, b.pallet).run();
+    return summary(db, b.pallet);
+  },
+  'pallet.unplaced': (db) => all(db, `SELECT p.code,p.status,COUNT(b.id) boxes,COALESCE(SUM(b.qty),0) qty,
+    (SELECT GROUP_CONCAT(DISTINCT pr.name) FROM boxes bb JOIN products pr ON pr.id=bb.product_id WHERE bb.pallet_code=p.code) names
+    FROM pallets p LEFT JOIN boxes b ON b.pallet_code=p.code WHERE p.status IN ('closed','stored') AND p.loc IS NULL
+    GROUP BY p.id HAVING boxes>0 ORDER BY p.id`),
+  // Місця: код L-РЯД-КОМІРКА-ПОЛИЦЯ
+  'loc.gen': async (db, b) => {
+    const n = (v) => { v = parseInt(v); if (!(v >= 1 && v <= 99)) throw new Error('Значення від 1 до 99'); return v; };
+    const [r1, r2, c1, c2, s1, s2] = [b.r1, b.r2, b.c1, b.c2, b.s1, b.s2].map(n);
+    if (r2 < r1 || c2 < c1 || s2 < s1) throw new Error('"До" не може бути меншим за "від"');
+    const total = (r2 - r1 + 1) * (c2 - c1 + 1) * (s2 - s1 + 1);
+    if (total > 3000) throw new Error('За раз не більше 3000 місць (зараз ' + total + ')');
+    const pad = (x) => String(x).padStart(2, '0'), v = [];
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) for (let sh = s1; sh <= s2; sh++) v.push(`('L-${pad(r)}-${pad(c)}-${pad(sh)}')`);
+    const st = [];
+    for (let i = 0; i < v.length; i += 300) st.push(db.prepare('INSERT OR IGNORE INTO locations(code) VALUES ' + v.slice(i, i + 300).join(',')));
+    await db.batch(st);
+    return { total };
+  },
+  'loc.list': (db) => all(db, "SELECT l.code,p.code pallet FROM locations l LEFT JOIN pallets p ON p.loc=l.code AND p.status='stored' ORDER BY l.code"),
+  'loc.del': async (db, b) => {
+    if (!/^\d{2}$/.test(b.row || '')) throw new Error('Невірний ряд');
+    await db.prepare("DELETE FROM locations WHERE code LIKE ? AND code NOT IN (SELECT loc FROM pallets WHERE loc IS NOT NULL AND status='stored')").bind('L-' + b.row + '-%').run();
+    return { ok: 1 };
+  },
+  'loc.free': async (db) => (await all(db, `SELECT l.code FROM locations l WHERE NOT EXISTS
+    (SELECT 1 FROM pallets p WHERE p.loc=l.code AND p.status='stored') ORDER BY substr(l.code,9,2),l.code LIMIT 300`)).map((x) => x.code),
+  // рекомендації: спершу ряд, де вже лежить такий самий товар, потім нижні полиці
+  'loc.suggest': async (db, b) => {
+    const sug = await all(db, `SELECT l.code,(CASE WHEN substr(l.code,3,2) IN (SELECT substr(pl.loc,3,2) FROM pallets pl
+      JOIN boxes bx ON bx.pallet_code=pl.code WHERE pl.status='stored' AND pl.loc IS NOT NULL
+      AND bx.product_id IN (SELECT product_id FROM boxes WHERE pallet_code=?1)) THEN 1 ELSE 0 END) near
+      FROM locations l WHERE NOT EXISTS (SELECT 1 FROM pallets p WHERE p.loc=l.code AND p.status='stored')
+      ORDER BY near DESC,substr(l.code,9,2),l.code LIMIT 8`, b.pallet || '');
+    const t = await one(db, "SELECT COUNT(*) total,(SELECT COUNT(*) FROM pallets WHERE loc IS NOT NULL AND status='stored') occ FROM locations");
+    return { sug, total: t.total, freeN: t.total - t.occ };
+  },
+  where: (db) => all(db, `SELECT p.name,p.sku,pl.loc,pl.code pallet,SUM(b.qty) qty FROM boxes b
+    JOIN pallets pl ON pl.code=b.pallet_code AND pl.status='stored' JOIN products p ON p.id=b.product_id
+    GROUP BY p.id,pl.code ORDER BY p.name,pl.loc`),
   'pallet.list': (db) => all(db, `SELECT p.code,p.status,COUNT(b.id) boxes,COALESCE(SUM(b.qty),0) qty
     FROM pallets p LEFT JOIN boxes b ON b.pallet_code=p.code WHERE p.status IN ('open','closed')
     GROUP BY p.id ORDER BY p.id DESC LIMIT 30`),
@@ -198,7 +255,7 @@ const H = {
     if (s.pallet.status === 'shipped') throw new Error('Палета вже відправлена → ' + s.pallet.dest);
     if (!s.items.length) throw new Error('Палета порожня');
     await db.batch([
-      db.prepare("UPDATE pallets SET status='shipped',dest=? WHERE code=?").bind(w.name, b.pallet),
+      db.prepare("UPDATE pallets SET status='shipped',dest=?,loc=NULL WHERE code=?").bind(w.name, b.pallet),
       db.prepare('INSERT INTO moves(pallet_code,wh_code) VALUES(?,?)').bind(b.pallet, b.wh),
     ]);
     return summary(db, b.pallet);
@@ -218,6 +275,12 @@ const H = {
         (SELECT product_id,SUM(qty) qty FROM boxes WHERE pallet_code=m.pallet_code GROUP BY product_id) q JOIN products p ON p.id=q.product_id) content
         FROM moves m WHERE m.wh_code=? ORDER BY m.id DESC LIMIT 100`, c);
       return { type: 'wh', wh, moves };
+    }
+    if (c.startsWith('L-')) {
+      const loc = await one(db, 'SELECT * FROM locations WHERE code=?', c);
+      if (!loc) throw new Error('Не знайдено місце: ' + c);
+      const pl = await one(db, "SELECT code FROM pallets WHERE loc=? AND status='stored'", c);
+      return { type: 'loc', loc, pallet: pl ? await summary(db, pl.code) : null };
     }
     throw new Error('Невідомий штрихкод: ' + c);
   },

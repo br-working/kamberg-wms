@@ -22,11 +22,11 @@ input,select,textarea{width:100%;padding:12px;font-size:16px;border:1px solid #c
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.btn.s,.row>.x{flex:0 0 auto}
 .big{font-size:30px;font-weight:800;letter-spacing:.5px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.stats div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}.stats b{display:block;font-size:26px}
-.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:700;background:#e5e7eb}.badge.open{background:#d9f2e1;color:var(--g)}.badge.closed{background:#fff1c9;color:#8a6100}.badge.shipped{background:#dbe7ff;color:#1d4ed8}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:700;background:#e5e7eb}.badge.open{background:#d9f2e1;color:var(--g)}.badge.closed{background:#fff1c9;color:#8a6100}.badge.stored{background:#ece3ff;color:#5b21b6}.badge.shipped{background:#dbe7ff;color:#1d4ed8}
 .pg{height:8px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin:6px 0}.pg i{display:block;height:100%;background:var(--g)}
 .li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eee;gap:8px}.li:last-child{border:0}
 .x{border:0;background:#fde8e8;color:var(--r);border-radius:8px;width:36px;height:36px;font-size:16px}
-.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:10px;border:0;border-radius:10px;background:var(--c);font-size:15px;font-weight:600}.tabs .on{background:var(--r);color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:10px 2px;border:0;border-radius:10px;background:var(--c);font-size:13px;font-weight:600}.tabs .on{background:var(--r);color:#fff}
 .lg{padding:10px 12px;border-radius:10px;margin:4px 0;font-weight:600;font-size:15px}.lg.y{background:#d9f2e1;color:var(--g)}.lg.n{background:#fde8e8;color:var(--r)}
 .hint{background:#fff8e1;border-radius:10px;padding:10px;font-size:14px;margin:8px 0}
 #reader{border-radius:12px;overflow:hidden;margin:6px 0}
@@ -42,13 +42,13 @@ input,select,textarea{width:100%;padding:12px;font-size:16px;border:1px solid #c
 .lb .band small{display:block;font-size:10pt;letter-spacing:3px;font-weight:600;margin-bottom:1mm}
 .lb table{width:100%;border-collapse:collapse;font-size:12pt}.lb td{border-bottom:.3mm solid #000;padding:2mm 0}.lb td:not(:first-child){text-align:right;white-space:nowrap;padding-left:3mm}
 .lb .tot{display:flex;justify-content:space-between;border:.9mm solid #000;padding:3mm;margin:4mm 0;font-size:18pt;font-weight:800}
-.lb .pc{font-size:24pt;font-weight:800;text-align:center;letter-spacing:1px}.lb.pal svg{max-height:30mm}
+.lb .lc{font-size:40pt;font-weight:800;text-align:center;line-height:1.1;margin-top:2mm}.lb .ls{text-align:center;font-size:11pt}.lb .pc{font-size:24pt;font-weight:800;text-align:center;letter-spacing:1px}.lb.pal svg{max-height:30mm}
 @page box{size:100mm 60mm;margin:0}@page pal{size:100mm 150mm;margin:0}
 @media print{body{background:#fff}header,main,#toast{display:none!important}#print{display:block}}
 </style>
 </head>
 <body>
-<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v3</small></header>
+<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v4</small></header>
 <main id="app"></main>
 <div id="toast"></div><div id="print"></div>
 <script>
@@ -77,21 +77,26 @@ function printLabels(arr){$('#print').innerHTML=arr.join('');document.querySelec
 const boxLb=b=>`<div class="lb box"><div class="top">${logo}<span>${esc(b.sku)}</span></div><div class="nm">${esc(b.name)}</div><div class="q">${b.qty} <small>шт</small></div><svg class="bc" data-c="${b.code}"></svg></div>`;
 const palLb=c=>`<div class="lb pal"><div class="top">${logo}<span>${D()}</span></div><div class="band"><small>ПАЛЕТА</small>${c}</div><svg class="bc" data-c="${c}"></svg></div>`;
 const whLb=w=>`<div class="lb pal"><div class="top">${logo}<span>СКЛАД</span></div><div class="band">${esc(w.name)}</div><svg class="bc" data-c="${w.code}"></svg></div>`;
-const shipLb=s=>`<div class="lb pal"><div class="top">${logo}<span>${D()}</span></div><div class="band"><small>КУДИ ▶</small>${esc(s.pallet.dest)}</div>
+const infoLb=(s,sm,big)=>`<div class="lb pal"><div class="top">${logo}<span>${D()}</span></div><div class="band"><small>${sm}</small>${big}</div>
 <table>${s.items.map(i=>`<tr><td><b>${esc(i.name)}</b></td><td>${i.qty} шт</td><td>${i.boxes} кор.</td></tr>`).join('')}</table>
 <div class="tot"><span>ВСЬОГО</span><span>${s.tot.qty} шт</span><span>${s.tot.boxes} кор.</span></div>
 <div class="pc">${s.pallet.code}</div><svg class="bc" data-c="${s.pallet.code}"></svg></div>`;
+const shipLb=s=>infoLb(s,'КУДИ ▶',esc(s.pallet.dest));
+const storeLb=s=>infoLb(s,'НАШ СКЛАД · KAMBERG',s.pallet.loc?`<span style="font-size:27pt">МІСЦЕ ${s.pallet.loc.slice(2)}</span>`:'НА СКЛАДІ');
+const locLb=c=>{const[r,k,h]=c.slice(2).split('-');return `<div class="lb box"><div class="top">${logo}<span>МІСЦЕ</span></div><div class="lc">${c.slice(2)}</div><div class="ls">ряд ${r} · комірка ${k} · полиця ${h}</div><svg class="bc" data-c="${c}"></svg></div>`};
 // ---- головне меню ----
 function home(){show(`<div class="tiles">
 <button class="tile a" onclick="recv()"><span>📦</span><b>Прийом товару</b><small>маркування · палети · інформація</small></button>
 <button class="tile" onclick="admin()"><span>⚙️</span><b>Адмінка</b><small>товари · накладні · склади</small></button>
 <button class="tile" onclick="stock()"><span>📊</span><b>Залишки</b><small>наш склад і філії</small></button>
-<button class="tile" disabled><span>📋</span><b>Інвентаризація</b><small>скоро</small></button></div>`)}
+<button class="tile" onclick="put()"><span>📍</span><b>Розміщення</b><small>палети по місцях складу</small></button></div>`)}
 function recv(){show(bar('Прийом товару','home()')+`
 <button class="btn" onclick="mark()">① Маркування коробок<br><small style="font-weight:400">друк наклейок на кожну коробку</small></button>
-<button class="btn" onclick="pal()">② Палети<br><small style="font-weight:400">коробки → палета → склад</small></button>
-<button class="btn g" onclick="info()">③ Інформація<br><small style="font-weight:400;color:#6b7280">скан будь-чого — що це і де</small></button>
-<button class="btn g" onclick="stock()">④ Залишки<br><small style="font-weight:400;color:#6b7280">чистий залишок і склади призначення</small></button>`)}
+<button class="btn" onclick="pal()">② Палети<br><small style="font-weight:400">коробки → палета → наш склад або філія</small></button>
+<button class="btn" onclick="put()">③ Розміщення на складі<br><small style="font-weight:400">присвоїти палетам місця (01-02-03)</small></button>
+<button class="btn g" onclick="info()">④ Інформація<br><small style="font-weight:400;color:#6b7280">скан будь-чого — що це і де</small></button>
+<button class="btn g" onclick="where()">⑤ Де лежить товар</button>
+<button class="btn g" onclick="stock()">⑥ Залишки<br><small style="font-weight:400;color:#6b7280">чистий залишок і склади призначення</small></button>`)}
 // ---- ① Маркування ----
 const mark=go(async()=>{const rs=await api('receipt.list');show(bar('Маркування','recv()')+`<p class="m">Оберіть прихідну накладну:</p>`+
  (rs.map(r=>`<button class="btn g" style="text-align:left" onclick="markR(${r.id})"><b>№ ${esc(r.number)}</b> <span class="m">${r.created.slice(0,10)}</span> ${r.status&&r.status!=='open'?'<span class="badge shipped">завершено</span>':''}<div class="pg"><i style="width:${Math.min(100,r.marked/r.expected*100)}%"></i></div><span class="m">промарковано ${r.marked} з ${r.expected} шт</span></button>`).join('')||'<div class="hint">Накладних ще немає. Додайте в Адмінці → Накладні.</div>'))});
@@ -118,6 +123,7 @@ const finishR=go(async id=>{const c=await api('receipt.check',{id});show(bar('З
  :`<div class="lg n">⚠ Кількість не збігається з накладною</div><div class="hint">Напишіть уточнення — чому розбіжність. Без нього прихід не завершити.</div><textarea id="fnote" rows="3" placeholder="Напр.: недовезли 2 коробки, акт №…"></textarea><button class="btn" onclick="doFinish(${id})">Завершити з розбіжністю</button>`))});
 const doFinish=go(async id=>{const n=$('#fnote');await api('receipt.finish',{id,note:n?n.value:''});toast('Прихід завершено — товар оприбутковано',1);markR(id)});
 // ---- ② Палети ----
+const ST={open:'відкрита',closed:'закрита',stored:'на нашому складі',shipped:'відправлена'};
 let CP=null,pend=null,MIX=false,LOG=[],WH=[];
 function pal(){show(bar('Палети','recv()')+`<div id="pv"></div>`+camHTML()+`<div id="lg"></div>
 <label class="m"><input type="checkbox" style="width:auto" ${MIX?'checked':''} onchange="MIX=this.checked"> Дозволити різні товари на одній палеті</label>`);onScan=palScan;CP?palView(CP):palHome()}
@@ -131,20 +137,24 @@ async function palScan(c){c=c.trim();
  if(c[0]==='P'){await palView(c);log('Палета '+c,1);if(pend){const b=pend;pend=null;await addB(b)}}
  else if(c[0]==='B'){if(!CP){pend=c;log('Коробка '+c+' — тепер скануйте палету',1)}else await addB(c)}
  else if(c.startsWith('W-')){if(!CP)throw new Error('Спершу скануйте палету');await doShip(c)}
+ else if(c.startsWith('L-')){if(!CP)throw new Error('Спершу скануйте палету');palRender(await api('pallet.assign',{pallet:CP,loc:c}));log('Місце '+c.slice(2)+' присвоєно',1)}
  else throw new Error('Невідомий код: '+c)}
 async function addB(b){try{const s=await api('pallet.add',{pallet:CP,box:b,mixed:MIX});palRender(s);log(s.added.name+' · '+s.added.qty+' шт — на палеті '+s.tot.boxes+' кор.',1)}catch(e){log(e.message,0)}}
-function palRender(s){const p=s.pallet,st={open:'відкрита',closed:'закрита',shipped:'відправлена → '+esc(p.dest)};CP=p.code;
+function palRender(s){const p=s.pallet,st={...ST,shipped:'відправлена → '+esc(p.dest),stored:'на нашому складі'+(p.loc?' · '+p.loc.slice(2):'')};CP=p.code;
  $('#pv').innerHTML=`<div class="card"><div class="row"><div class="big">${p.code}</div><span class="badge ${p.status}" style="flex:0 0 auto">${st[p.status]}</span></div>
 <div class="stats"><div><b>${s.tot.boxes}</b>коробок</div><div><b>${s.tot.qty}</b>штук</div></div>
 ${s.items.map(i=>`<div><b>${esc(i.name)}</b> <span class="m">${i.qty} шт · ${i.boxes} кор.</span></div>`).join('')||'<div class="hint">Палета порожня. Скануйте коробки — по черзі «коробка → палета» або спочатку палету, потім коробки.</div>'}
 ${p.status==='open'&&s.tot.boxes?`<button class="btn k" onclick="closeP()">✔ Закрити палету</button>`:''}
-${p.status==='closed'?`<div class="hint"><b>Куди відправити?</b> Натисніть склад або скануйте його штрихкод.</div>${WH.map(w=>`<button class="btn" onclick="doShip('${w.code}')">▶ ${esc(w.name)}</button>`).join('')||'<div class="m">Складів немає — додайте в Адмінці.</div>'}`:''}
+${p.status==='closed'?`<div class="hint">Палета закрита. Залишити на нашому складі чи відправити на інший?</div><button class="btn k" onclick="doStore()">🏠 Прийняти на наш склад</button>`:''}
+${p.status==='stored'?`<div class="hint">✔ На нашому складі · ${p.loc?'місце <b>'+p.loc.slice(2)+'</b>':'<b>місце не присвоєно</b>'}</div><button class="btn k" onclick="PC='${p.code}';put()">📍 ${p.loc?'Змінити':'Присвоїти'} місце</button><button class="btn g" onclick="printLabels([storeLb(PS)])">🖨 Наклейка з вмістом</button>`:''}
+${p.status==='closed'||p.status==='stored'?`<div class="m" style="margin-top:10px">Відправити на інший склад — скануйте його штрихкод або натисніть:</div>${WH.map(w=>`<button class="btn" onclick="doShip('${w.code}')">▶ ${esc(w.name)}</button>`).join('')||'<div class="m">Складів немає — додайте в Адмінці.</div>'}`:''}
 ${p.status==='shipped'?`<div class="hint">Товар списано з нашого складу й числиться на складі <b>${esc(p.dest)}</b>.</div><button class="btn" onclick="printLabels([shipLb(PS)])">🖨 Друкувати наклейку ще раз</button><button class="btn g s" style="width:100%" onclick="unshipP()">↩ Скасувати відправку</button>`:''}
 <button class="btn g s" style="width:100%;margin-top:8px" onclick="printLabels([palLb('${p.code}')])">🖨 Штрихкод палети</button>
 <button class="btn g s" style="width:100%;margin-top:8px" onclick="palHome()">← До списку палет</button></div>
 ${s.boxes.length?`<div class="card"><b>Коробки на палеті</b>${s.boxes.map(b=>`<div class="li"><span>${b.code} <span class="m">${b.qty} шт</span></span>${p.status==='open'?`<button class="x" onclick="rmB('${b.code}')">✕</button>`:''}</div>`).join('')}</div>`:''}`;PS=s}
 let PS=null;
 const closeP=go(async()=>{palRender(await api('pallet.close',{pallet:CP}));log('Палету закрито — оберіть склад',1)});
+const doStore=go(async()=>{const s=await api('pallet.store',{pallet:CP});palRender(s);log('Прийнято на наш склад',1);if(confirm('Прийнято на склад. Друкувати наклейку з інформацією про палету?'))printLabels([storeLb(s)])});
 const unshipP=go(async()=>{if(!confirm('Скасувати відправку? Товар знову стане на нашому складі.'))return;palRender(await api('pallet.unship',{pallet:CP}));log('Відправку скасовано',1)});
 const rmB=go(async c=>{palRender(await api('pallet.remove',{box:c}));log('Знято з палети '+c,1)});
 const doShip=go(async w=>{const s=await api('pallet.ship',{pallet:CP,wh:w});palRender(s);log('Відправлено → '+s.pallet.dest+' · списано з нашого складу',1);printLabels([shipLb(s)])});
@@ -152,9 +162,34 @@ const doShip=go(async w=>{const s=await api('pallet.ship',{pallet:CP,wh:w});palR
 function info(){show(bar('Інформація','recv()')+camHTML()+`<div id="iv"></div>`);onScan=showInfo}
 const showInfo=async c=>{const d=await api('info',{code:c});beep(1);let h='';
  if(d.type==='box')h=`<div class="card"><div class="big">${d.box.code}</div><b>${esc(d.box.name)}</b><p>${esc(d.box.sku)} · <b>${d.box.qty} шт</b></p><p class="m">Палета: ${d.box.pallet_code?`<a href="#" onclick="showInfo('${d.box.pallet_code}');return false">${d.box.pallet_code}</a>`:'не приписана'}</p></div>`;
- if(d.type==='pallet')h=`<div class="card"><div class="big">${d.pallet.code}</div><p class="m">${d.pallet.status}${d.pallet.dest?' → '+esc(d.pallet.dest):''}</p><div class="stats"><div><b>${d.tot.boxes}</b>коробок</div><div><b>${d.tot.qty}</b>штук</div></div>${d.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')}</div>`;
+ if(d.type==='pallet')h=`<div class="card"><div class="big">${d.pallet.code}</div><p class="m">${ST[d.pallet.status]}${d.pallet.dest?' → '+esc(d.pallet.dest):''}${d.pallet.loc?' · місце <b>'+d.pallet.loc.slice(2)+'</b>':''}</p><div class="stats"><div><b>${d.tot.boxes}</b>коробок</div><div><b>${d.tot.qty}</b>штук</div></div>${d.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')}</div>`;
  if(d.type==='wh')h=`<div class="card"><div class="big">${esc(d.wh.name)}</div><b>Історія переміщень</b>${d.moves.map(m=>`<div class="li"><div>${m.ts.slice(0,16)} · <b>${m.pallet_code}</b><br><span class="m">${esc(m.content||'')}</span></div></div>`).join('')||'<p class="m">Поки немає</p>'}</div>`;
+ if(d.type==='loc'){const[r,k,hh]=d.loc.code.slice(2).split('-');h=`<div class="card"><div class="big">${d.loc.code.slice(2)}</div><div class="m">ряд ${r} · комірка ${k} · полиця ${hh}</div>${d.pallet?`<p><b>${d.pallet.pallet.code}</b> — ${d.pallet.tot.qty} шт, ${d.pallet.tot.boxes} кор.</p>${d.pallet.items.map(i=>`<p>${esc(i.name)}: <b>${i.qty} шт</b></p>`).join('')}`:'<p class="ok"><b>✓ Вільно</b></p>'}</div>`}
  $('#iv').innerHTML=h};
+// ---- ③ Розміщення на складі ----
+let PC=null,PL=null;
+function put(){show(bar('Розміщення на складі','recv()')+`<div id="pt"></div>`+camHTML()+`<div id="lg"></div>`);onScan=putScan;PL=null;putView()}
+const putView=go(async()=>{const g=await api('loc.suggest',{pallet:PC||''});let h=`<div class="stats"><div><b>${g.freeN}</b>вільних місць</div><div><b>${g.total}</b>всього місць</div></div>`;
+ if(!g.total)h+='<div class="hint">Місць ще немає. Створіть їх: Адмінка → Місця.</div>';
+ if(PC){const s=await api('pallet.get',{pallet:PC}),p=s.pallet;PS=s;
+  h+=`<div class="card"><div class="row"><div class="big">${PC}</div><span class="badge ${p.status}" style="flex:0 0 auto">${ST[p.status]}</span></div>
+${s.items.map(i=>`<div><b>${esc(i.name)}</b> <span class="m">${i.qty} шт · ${i.boxes} кор.</span></div>`).join('')}
+${p.loc?`<div class="lg y" style="margin-top:8px">✓ Місце: <b>${p.loc.slice(2)}</b></div><button class="btn g" onclick="printLabels([storeLb(PS)])">🖨 Наклейка палети з місцем</button>`:`<div class="hint">Скануйте місце на стелажі або оберіть із рекомендованих.</div>`}
+<div class="m">${p.loc?'Перемістити в інше місце:':'Рекомендовані місця'} <span class="m">(⭐ — поруч із таким самим товаром)</span></div>
+${g.sug.map(x=>`<button class="btn g s" style="margin:3px" onclick="assign('${x.code}')">${x.near?'⭐ ':''}${x.code.slice(2)}</button>`).join('')||'<div class="m">Вільних місць немає</div>'}
+<button class="btn g s" style="margin:3px" onclick="allFree()">усі вільні…</button><div id="fr"></div>
+<button class="btn g" style="margin-top:8px" onclick="PC=null;putView()">Наступна палета →</button></div>`}
+ else{const u=await api('pallet.unplaced');h+=`<div class="hint">Скануйте палету (потім місце) або оберіть зі списку.</div>`+(u.length?`<div class="card"><b>Чекають на місце</b>${u.map(x=>`<div class="li" onclick="PC='${x.code}';putView()"><span><b>${x.code}</b><br><span class="m">${esc(x.names||'')}</span></span><span class="m">${x.qty} шт ›</span></div>`).join('')}</div>`:'<div class="card m">Усі прийняті палети мають місця ✓</div>')}
+ $('#pt').innerHTML=h});
+async function putScan(c){c=c.trim();
+ if(c[0]==='P'){PC=c;if(PL){const l=PL;PL=null;await assign(l)}else{await putView();log('Палета '+c,1)}}
+ else if(c.startsWith('L-')){if(PC)await assign(c);else{PL=c;log('Місце '+c.slice(2)+' — тепер скануйте палету',1)}}
+ else throw new Error('Скануйте палету або місце')}
+async function assign(l){try{await api('pallet.assign',{pallet:PC,loc:l});await putView();log(PC+' → місце '+l.slice(2),1)}catch(e){log(e.message,0)}}
+const allFree=go(async()=>{const d=await api('loc.free');$('#fr').innerHTML=d.map(c=>`<button class="btn g s" style="margin:3px" onclick="assign('${c}')">${c.slice(2)}</button>`).join('')||'<div class="m">Вільних немає</div>'});
+const where=go(async()=>{const d=await api('where'),g={};d.forEach(r=>(g[r.name]=g[r.name]||[]).push(r));
+ show(bar('Де лежить товар','recv()')+`<input placeholder="Пошук товару чи місця…" oninput="document.querySelectorAll('.wi').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')">`+
+ (Object.keys(g).map(n=>`<div class="card wi"><b>${esc(n)}</b>${g[n].map(r=>`<div class="li"><span><b>${r.loc?r.loc.slice(2):'місце не присвоєно'}</b><br><span class="m">${r.pallet}</span></span><b>${r.qty} шт</b></div>`).join('')}</div>`).join('')||'<div class="hint">Поки немає палет, прийнятих на склад.</div>'))});
 // ---- Залишки ----
 const stock=go(async()=>{const d=await api('stock'),g={};d.dest.forEach(r=>(g[r.wh]=g[r.wh]||[]).push(r));
  const neg=d.main.some(r=>r.posted-r.shipped<0),pend=d.main.some(r=>r.pending);
@@ -173,9 +208,14 @@ const adm=go(async t=>{AT=t;PR=await api('product.list');const ws=await api('wh.
 <div class="card"><b>Склади</b>${ws.map(w=>`<div class="li"><span>${esc(w.name)}<br><span class="m">${w.code}</span></span><button class="btn s" onclick='printLabels([whLb(${JSON.stringify(w)})])'>🖨</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`;
  if(t==='r'){const rs=await api('receipt.list');b=`<div class="card"><b>Нова прихідна накладна</b><input id="rn" placeholder="Номер накладної"><datalist id="pl">${PR.map(p=>`<option value="${esc(p.sku)} · ${esc(p.name)}">`).join('')}</datalist><div id="rl"></div><button class="btn g" onclick="addL()">+ Рядок товару</button><button class="btn" onclick="saveR()">Зберегти накладну</button></div>
 <div class="card"><b>Накладні</b>${rs.map(r=>`<div class="li"><span>№ ${esc(r.number)}<br><span class="m">${r.expected} шт · промарковано ${r.marked}</span></span>${r.status&&r.status!=='open'?`<button class="btn s g" onclick="reopenR(${r.id})">↩</button>`:''}<button class="x" onclick="delR(${r.id})">✕</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
+ if(t==='l'){const L=await api('loc.list'),R={};window._L=L;L.forEach(x=>{const r=x.code.slice(2,4);(R[r]=R[r]||{t:0,o:0}).t++;x.pallet&&R[r].o++});
+  const f=(l,i)=>`<div class="row"><span class="m" style="flex:0 0 70px">${l}</span><input id="${i}1" type="number" inputmode="numeric" value="1"><input id="${i}2" type="number" inputmode="numeric" value="1"></div>`;
+  b=`<div class="card"><b>Створити місця</b><div class="m">Формат <b>ряд-комірка-полиця</b>, напр. 01-02-03. Вкажіть діапазони «від» і «до»:</div>${f('Ряди','r')}${f('Комірки','c')}${f('Полиці','s')}<button class="btn" onclick="genL()">Створити місця</button></div>
+<div class="card"><b>Місця (${L.length})</b> <button class="btn g s" style="margin-left:8px" onclick="printLocs('')">🖨 Усі наклейки</button>
+${Object.keys(R).map(r=>`<div class="li"><span>Ряд ${r}<br><span class="m">зайнято ${R[r].o} з ${R[r].t}</span></span><span><button class="btn s g" onclick="printLocs('${r}')">🖨</button> <button class="x" onclick="delRow('${r}')">✕</button></span></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
  if(t==='s')b=`<div class="card"><b class="err">Очистити всю історію</b><p class="m">Видаляє всі накладні, коробки, палети й переміщення. Нумерація почнеться з нуля, тому всі старі (тестові) наклейки перестануть працювати. Скасувати не можна.</p>
 <label class="m"><input type="checkbox" id="wall" style="width:auto"> Також видалити товари й склади</label><input id="wt" placeholder="Напишіть слово ОЧИСТИТИ"><button class="btn" onclick="wipe()">🗑 Очистити</button></div>`;
- show(bar('Адмінка','home()')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b);
+ show(bar('Адмінка','home()')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади'],['l','Місця'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b);
  if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
 const editP=id=>{EP=id;adm('p')};
 const saveP=go(async()=>{await api('product.save',{id:EP||undefined,sku:$('#sku').value,name:$('#nm').value});EP=0;toast('Збережено',1);adm('p')});
@@ -183,6 +223,9 @@ const impP=go(async()=>{const r=await api('product.import',{text:$('#imp').value
 const saveW=go(async()=>{await api('wh.save',{code:$('#wc').value,name:$('#wn').value});toast('Склад додано',1);adm('w')});
 const reopenR=go(async id=>{if(!confirm('Відкрити прихід знову?'))return;await api('receipt.reopen',{id});adm('r')});
 const wipe=go(async()=>{if($('#wt').value.trim().toUpperCase()!=='ОЧИСТИТИ')throw new Error('Напишіть слово ОЧИСТИТИ');if(!confirm('Точно видалити всю історію?'))return;await api('wipe',{all:$('#wall').checked});CP=null;pend=null;LOG=[];toast('Все очищено',1);adm('s')});
+const genL=go(async()=>{const g=i=>$('#'+i).value;const r=await api('loc.gen',{r1:g('r1'),r2:g('r2'),c1:g('c1'),c2:g('c2'),s1:g('s1'),s2:g('s2')});toast('Місць у діапазоні: '+r.total,1);adm('l')});
+const printLocs=r=>printLabels(_L.filter(x=>!r||x.code.slice(2,4)===r).map(x=>locLb(x.code)));
+const delRow=go(async r=>{if(!confirm('Видалити вільні місця ряду '+r+'? Зайняті лишаться.'))return;await api('loc.del',{row:r});adm('l')});
 const delR=go(async id=>{if(!confirm('Видалити накладну?'))return;await api('receipt.del',{id});adm('r')});
 function addL(){$('#rl').insertAdjacentHTML('beforeend',`<div class="row"><input list="pl" placeholder="Товар (артикул чи назва)"><input type="number" inputmode="numeric" placeholder="шт" style="max-width:90px"><button class="x" onclick="this.parentNode.remove()">✕</button></div>`)}
 const saveR=go(async()=>{const lines=[...document.querySelectorAll('#rl .row')].map(r=>{const p=PR.find(x=>x.sku+' · '+x.name===r.children[0].value);if(!p)throw new Error('Оберіть товар зі списку підказок');return{product_id:p.id,qty:+r.children[1].value}}).filter(l=>l.qty>0);await api('receipt.save',{number:$('#rn').value,lines});toast('Накладну збережено',1);adm('r')});
