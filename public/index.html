@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAMBERG WMS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+:root{--r:#d71920;--bg:#f4f4f4;--c:#fff;--t:#111;--m:#666}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--c);padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:3px solid var(--r);position:sticky;top:0;z-index:5}
+header img{height:34px}header b{flex:1}
+main{padding:14px;max-width:640px;margin:auto}
+.btn{display:block;width:100%;padding:16px;margin:8px 0;border:0;border-radius:12px;background:var(--r);color:#fff;font-size:17px;font-weight:600;text-align:left}
+.btn.g{background:var(--c);color:var(--t);border:1px solid #ccc}.btn.s{padding:10px;font-size:15px;text-align:center}.btn[disabled]{opacity:.4}
+.card{background:var(--c);border-radius:12px;padding:12px;margin:8px 0}.m{color:var(--m);font-size:14px}
+input,select{width:100%;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:8px;margin:4px 0}
+.row{display:flex;gap:8px}.row>*{flex:1}.big{font-size:28px;font-weight:700}
+.ok{color:#0a7d2c}.err{color:var(--r)}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;padding:14px;border-radius:10px;color:#fff;z-index:20;display:none;font-weight:600}
+#scan{position:fixed;inset:0;background:#000d;z-index:15;padding:14px}#scan[hidden]{display:none}
+#reader{max-width:480px;margin:auto;background:#000}
+#print{display:none}
+.lb{width:100mm;height:60mm;padding:3mm;font:12pt sans-serif;page-break-after:always;overflow:hidden;text-align:center}
+.lb img{height:9mm}.lb svg{width:90mm;height:22mm}.lb h1{font-size:26pt;margin:2mm 0}.lb p{margin:1mm 0}
+@page{size:100mm 60mm;margin:0}
+@media print{body{background:#fff}header,main,#scan,#toast{display:none!important}#print{display:block}}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt="kamberg"><b>WMS</b><button class="btn s g" style="width:auto;margin:0" onclick="home()">Меню</button></header>
+<main id="app"></main>
+<div id="scan" hidden>
+  <div id="reader"></div>
+  <form class="row" style="max-width:480px;margin:10px auto" onsubmit="manual(event)"><input id="man" placeholder="або введіть код / сканер" autocomplete="off"><button class="btn s">OK</button></form>
+  <button class="btn s g" style="max-width:480px;margin:auto" onclick="closeScan()">Закрити камеру</button>
+</div>
+<div id="toast"></div><div id="print"></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let PIN=sessionStorage.pin||'';
+async function api(a,b={}){const r=await fetch('/api/'+a,{method:'POST',headers:{'content-type':'application/json','x-pin':PIN},body:JSON.stringify(b)});const d=await r.json();if(d.error)throw new Error(d.error);return d}
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.style.background=ok?'#0a7d2c':'#d71920';t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2800)}
+const go=f=>async(...a)=>{try{await f(...a)}catch(e){toast(e.message)}};
+// ---- сканер (камера) ----
+let sc=null,scb=null,last='',lt=0;
+function openScan(cb,keep){scb=(c)=>{go(cb)(c);if(!keep)closeScan()};$('#scan').hidden=false;sc=new Html5Qrcode('reader');
+ sc.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:140}},t=>{const n=Date.now();if(t===last&&n-lt<2500)return;last=t;lt=n;navigator.vibrate&&navigator.vibrate(60);scb(t)}).catch(()=>toast('Камера недоступна — введіть код вручну'))}
+function closeScan(){if(sc){sc.stop().then(()=>sc.clear()).catch(()=>{});sc=null}$('#scan').hidden=true}
+function manual(e){e.preventDefault();const v=$('#man').value.trim();$('#man').value='';if(v)scb(v)}
+// ---- друк ----
+const logo='<img src="/logo.png">';
+function printLabels(arr){$('#print').innerHTML=arr.join('');document.querySelectorAll('#print svg.bc').forEach(s=>JsBarcode(s,s.dataset.c,{format:'CODE128',height:50,fontSize:16,margin:0}));setTimeout(()=>print(),250)}
+const boxLb=b=>`<div class="lb">${logo}<p><b>${esc(b.name)}</b></p><p>${esc(b.sku)} · <b>${b.qty} шт</b></p><svg class="bc" data-c="${b.code}"></svg></div>`;
+const palLb=p=>`<div class="lb">${logo}<h1>ПАЛЕТА</h1><svg class="bc" data-c="${p}"></svg></div>`;
+const shipLb=(s)=>`<div class="lb">${logo}<h1>→ ${esc(s.wh.name)}</h1>${s.items.map(i=>`<p><b>${esc(i.name)}</b>: ${i.qty} шт, ${i.boxes} кор.</p>`).join('')}<svg class="bc" data-c="${s.pallet.code}" style="height:14mm"></svg></div>`;
+const whLb=w=>`<div class="lb">${logo}<h1>${esc(w.name)}</h1><svg class="bc" data-c="${w.code}"></svg></div>`;
+// ---- екрани ----
+function home(){closeScan();app.innerHTML=`<h2>Головне меню</h2>
+<button class="btn" onclick="recv()">📦 Прийом товару</button>
+<button class="btn g" disabled>🚚 Відвантаження (скоро)</button>
+<button class="btn g" disabled>📋 Інвентаризація (скоро)</button>
+<button class="btn g" onclick="admin()">⚙️ Адмінка</button>`}
+function recv(){app.innerHTML=`<h2>Прийом товару</h2>
+<button class="btn" onclick="mark()">1. Маркування коробок</button>
+<button class="btn" onclick="pal()">2. Палети</button>
+<button class="btn" onclick="info()">3. Інформація</button>
+<button class="btn g" onclick="home()">← Назад</button>`}
+// 1. Маркування
+const mark=go(async()=>{const rs=await api('receipt.list');app.innerHTML=`<h2>Маркування</h2><button class="btn g s" onclick="recv()">← Назад</button>
+<div class="card"><b>Оберіть накладну</b>${rs.map(r=>`<button class="btn g" onclick="markR(${r.id})">№ ${esc(r.number)} <span class="m">${r.created.slice(0,10)}</span></button>`).join('')||'<p class="m">Накладних немає — додайте в Адмінці</p>'}</div>`});
+const markR=go(async id=>{const d=await api('receipt.get',{id});window._rc=id;app.innerHTML=`<h2>Накладна № ${esc(d.receipt.number)}</h2><button class="btn g s" onclick="mark()">← Назад</button>
+${d.lines.map(l=>`<div class="card"><b>${esc(l.name)}</b><div class="m">${esc(l.sku)}</div>
+<div>Має прийти: <b>${l.expected}</b> · промарковано: <b class="${l.marked>=l.expected?'ok':''}">${l.marked}</b></div>
+${l.marked<l.expected?`<div class="row"><input type="number" inputmode="numeric" id="pb${l.product_id}" placeholder="шт в коробці" oninput="calc(${l.product_id},${l.expected-l.marked})"><button class="btn s" onclick="doMark(${l.product_id})">Друк</button></div><div class="m" id="cb${l.product_id}"></div>`:''}
+${l.marked?`<button class="btn g s" onclick="reprint(${l.product_id})">Передрукувати наклейки</button>`:''}</div>`).join('')}`});
+function calc(pid,left){const v=+$('#pb'+pid).value;$('#cb'+pid).textContent=v>0?`Коробок: ${Math.ceil(left/v)}${left%v?` (остання на ${left%v} шт)`:''}`:''}
+const doMark=go(async pid=>{const v=$('#pb'+pid).value;const bx=await api('mark',{receipt_id:_rc,product_id:pid,per_box:v});toast('Створено коробок: '+bx.length,1);printLabels(bx.map(boxLb));setTimeout(()=>markR(_rc),600)});
+const reprint=go(async pid=>printLabels((await api('boxes.list',{receipt_id:_rc,product_id:pid})).map(boxLb)));
+// 2. Палети
+let CP=null;
+function pal(){app.innerHTML=`<h2>Палети</h2><button class="btn g s" onclick="recv()">← Назад</button>
+<button class="btn" onclick="newPal()">+ Нова палета (друк штрихкоду)</button>
+<button class="btn g" onclick="scanPal()">📷 Скан: палета / коробки</button>
+<div id="pv"></div>`;if(CP)palView(CP)}
+const newPal=go(async()=>{const p=await api('pallet.new');printLabels([palLb(p.code)]);toast('Палета '+p.code,1);CP=p.code;palView(CP)});
+let pend=null;
+function scanPal(){openScan(async c=>{
+ if(c[0]==='P'){CP=c;if(pend){const b=pend;pend=null;await addB(b)}else palView(c)}
+ else if(c[0]==='B'){if(CP)await addB(c);else{pend=c;toast('Коробка '+c+' — скануйте палету',1)}}
+ else throw new Error('Це не коробка і не палета')},true)}
+async function addB(b){try{const s=await api('pallet.add',{pallet:CP,box:b});toast('✓ '+b,1);palRender(s)}catch(e){toast(e.message)}}
+const palView=go(async c=>{CP=c;palRender(await api('info',{code:c}))});
+function palRender(s){const p=s.pallet;$('#pv')&&($('#pv').innerHTML=`<div class="card"><div class="big">${p.code}</div><div class="m">Статус: ${{open:'відкрита',closed:'закрита',shipped:'відправлена → '+esc(p.dest)}[p.status]}</div>
+${s.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')||'<p class="m">Порожня</p>'}
+${p.status==='open'?'<button class="btn" onclick="closeP()">Закрити палету</button>':''}
+${p.status==='closed'?'<button class="btn" onclick="shipP()">Відправити на склад</button>':''}</div>`)}
+const closeP=go(async()=>{palRender(await api('pallet.close',{pallet:CP}));toast('Палету закрито',1)});
+const shipP=go(async()=>{const ws=await api('wh.list');$('#pv').insertAdjacentHTML('beforeend',`<div class="card"><b>Склад призначення</b>
+<button class="btn" onclick="openScan(c=>doShip(c))">📷 Скан штрихкоду складу</button>
+${ws.map(w=>`<button class="btn g s" onclick="doShip('${w.code}')">${esc(w.name)}</button>`).join('')}</div>`)});
+const doShip=go(async w=>{const s=await api('pallet.ship',{pallet:CP,wh:w});printLabels([shipLb(s)]);palRender(s)});
+// 3. Інформація
+function info(){app.innerHTML=`<h2>Інформація</h2><button class="btn g s" onclick="recv()">← Назад</button>
+<button class="btn" onclick="openScan(showInfo)">📷 Скан будь-якого штрихкоду</button><div id="iv"></div>`}
+const showInfo=go(async c=>{const d=await api('info',{code:c});let h='';
+ if(d.type==='box')h=`<div class="card"><div class="big">${d.box.code}</div><b>${esc(d.box.name)}</b><p>${esc(d.box.sku)} · ${d.box.qty} шт</p><p class="m">Палета: ${d.box.pallet_code||'не приписана'}</p></div>`;
+ if(d.type==='pallet')h=`<div class="card"><div class="big">${d.pallet.code}</div><p class="m">${d.pallet.status}${d.pallet.dest?' → '+esc(d.pallet.dest):''}</p>${d.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')}</div>`;
+ if(d.type==='wh')h=`<div class="card"><div class="big">${esc(d.wh.name)}</div><b>Історія переміщень</b>${d.moves.map(m=>`<p>${m.ts.slice(0,16)} · ${m.pallet_code}<br><span class="m">${esc(m.content||'')}</span></p>`).join('')||'<p class="m">Немає</p>'}</div>`;
+ $('#iv').innerHTML=h});
+// Адмінка
+function admin(){if(!PIN){app.innerHTML=`<h2>Адмінка</h2><input id="pin" type="password" placeholder="PIN адміна"><button class="btn" onclick="PIN=$('#pin').value;sessionStorage.pin=PIN;admin()">Увійти</button>`;return}
+ app.innerHTML=`<h2>Адмінка</h2><button class="btn g s" onclick="PIN='';sessionStorage.pin='';home()">Вийти</button>
+<div class="card"><b>Новий товар</b><input id="sku" placeholder="Артикул"><input id="nm" placeholder="Назва"><button class="btn s" onclick="saveP()">Додати товар</button></div>
+<div class="card"><b>Новий склад</b><input id="wc" placeholder="Код латиницею (напр. BORODYANKA)"><input id="wn" placeholder="Назва (Бородянка)"><button class="btn s" onclick="saveW()">Додати склад</button><div id="wl"></div></div>
+<div class="card"><b>Нова прихідна накладна</b><input id="rn" placeholder="Номер накладної"><div id="rl"></div><button class="btn g s" onclick="addL()">+ рядок</button><button class="btn s" onclick="saveR()">Зберегти накладну</button></div>`;loadA()}
+let PR=[];
+const loadA=go(async()=>{PR=await api('product.list');addL();const ws=await api('wh.list');$('#wl').innerHTML=ws.map(w=>`<button class="btn g s" onclick="printLabels([whLb(${JSON.stringify(w).replace(/"/g,'&quot;')})])">🖨 ${esc(w.name)} (${w.code})</button>`).join('')});
+function addL(){$('#rl')?.insertAdjacentHTML('beforeend',`<div class="row"><select>${PR.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.sku)})</option>`).join('')}</select><input type="number" placeholder="шт" style="max-width:100px"></div>`)}
+const saveP=go(async()=>{await api('product.save',{sku:$('#sku').value,name:$('#nm').value});toast('Товар додано',1);admin()});
+const saveW=go(async()=>{await api('wh.save',{code:$('#wc').value,name:$('#wn').value});toast('Склад додано',1);admin()});
+const saveR=go(async()=>{const lines=[...document.querySelectorAll('#rl .row')].map(r=>({product_id:+r.children[0].value,qty:+r.children[1].value})).filter(l=>l.qty>0);await api('receipt.save',{number:$('#rn').value,lines});toast('Накладну збережено',1);admin()});
+home();
+</script>
+</body>
+</html>
