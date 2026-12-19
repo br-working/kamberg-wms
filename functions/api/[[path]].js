@@ -214,6 +214,14 @@ const H = {
   where: (db) => all(db, `SELECT p.name,p.sku,pl.loc,pl.code pallet,SUM(b.qty) qty FROM boxes b
     JOIN pallets pl ON pl.code=b.pallet_code AND pl.status='stored' JOIN products p ON p.id=b.product_id
     GROUP BY p.id,pl.code ORDER BY p.name,pl.loc`),
+  // лічильники для головної
+  dash: (db) => one(db, `SELECT
+    (SELECT COUNT(*) FROM receipts WHERE COALESCE(status,'open')='open') rcOpen,
+    (SELECT COUNT(*) FROM pallets WHERE status='open') palOpen,
+    (SELECT COUNT(*) FROM pallets WHERE status='closed') palClosed,
+    (SELECT COUNT(DISTINCT p.id) FROM pallets p JOIN boxes b ON b.pallet_code=p.code WHERE p.status IN ('closed','stored') AND p.loc IS NULL) wait,
+    (SELECT COUNT(*) FROM locations) locTotal,
+    (SELECT COUNT(*) FROM pallets WHERE status='stored' AND loc IS NOT NULL) locOcc`),
   'pallet.list': (db) => all(db, `SELECT p.code,p.status,COUNT(b.id) boxes,COALESCE(SUM(b.qty),0) qty
     FROM pallets p LEFT JOIN boxes b ON b.pallet_code=p.code WHERE p.status IN ('open','closed')
     GROUP BY p.id ORDER BY p.id DESC LIMIT 30`),
