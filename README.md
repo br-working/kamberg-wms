@@ -1,4 +1,4 @@
-# KAMBERG WMS v5
-Оновлення: GitHub → Add file → Upload files → перетягніть папки `public` і `functions` → Commit changes. Cloudflare оновить сайт сам (~1 хв); біля «WMS» має бути **v5**. Дані, PIN і прив'язка `DB` лишаються.
+# KAMBERG WMS v6
+Оновлення: GitHub → Add file → Upload files → перетягніть папки `public` і `functions` → Commit changes. Cloudflare оновить сайт сам (~1 хв); біля «WMS» має бути **v6**. Дані, PIN і прив'язка `DB` лишаються.
 
 Місця: Адмін → Місця (формат ряд-комірка-полиця, 01-02-03). Наклейки: коробки й місця 100×60 мм, палети 100×150 мм.

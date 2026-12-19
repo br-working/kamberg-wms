@@ -87,7 +87,7 @@ details{margin:10px 0}summary{color:var(--m);font-size:14px;padding:6px 0}
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
 </svg>
-<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v5</small></header>
+<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v6</small></header>
 <main id="app"></main>
 <nav id="nav">
 <button data-t="h" onclick="home()"><svg class="ic"><use href="#i-home"/></svg>Головна</button>
@@ -267,21 +267,30 @@ const adm=go(async t=>{AT=t;PR=await api('product.list');const ws=await api('wh.
 <div class="card"><b>Склади</b>${ws.map(w=>`<div class="li"><span>${esc(w.name)}<br><span class="m">${w.code}</span></span><button class="btn s g" onclick='printLabels([whLb(${JSON.stringify(w)})])'>${ic('print')}</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`;
  if(t==='r'){const rs=await api('receipt.list');b=`<div class="card"><b>Нова прихідна накладна</b><input id="rn" placeholder="Номер накладної"><datalist id="pl">${PR.map(p=>`<option value="${esc(p.sku)} · ${esc(p.name)}">`).join('')}</datalist><div id="rl"></div><button class="btn g" onclick="addL()">${ic('plus')} Рядок товару</button><button class="btn" onclick="saveR()">Зберегти накладну</button></div>
 <div class="card"><b>Накладні</b>${rs.map(r=>`<div class="li"><span>№ ${esc(r.number)}<br><span class="m">${r.expected} шт · промарковано ${r.marked}</span></span><span>${r.status&&r.status!=='open'?`<button class="btn s g" onclick="reopenR(${r.id})">${ic('undo')}</button>`:''}<button class="x" style="display:inline-flex" onclick="delR(${r.id})">${ic('trash')}</button></span></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
- if(t==='l'){const L=await api('loc.list'),R={};window._L=L;L.forEach(x=>{const r=x.code.slice(2,4);(R[r]=R[r]||{t:0,o:0}).t++;x.pallet&&R[r].o++});
-  const f=(l,i)=>`<div class="row"><span class="m" style="flex:0 0 70px">${l}</span><input id="${i}1" type="number" inputmode="numeric" value="1"><input id="${i}2" type="number" inputmode="numeric" value="1"></div>`;
-  b=`<div class="card"><b>Створити місця</b><div class="m">Формат <b>ряд-комірка-полиця</b>, напр. 01-02-03. Вкажіть діапазони «від» і «до»:</div>${f('Ряди','r')}${f('Комірки','c')}${f('Полиці','s')}<button class="btn" onclick="genL()">Створити місця</button></div>
-<div class="card"><div class="row"><b>Місця (${L.length})</b><button class="btn g s" onclick="printLocs('')">${ic('print')} Усі</button></div>
-${Object.keys(R).map(r=>`<div class="li"><span>Ряд ${r}<br><span class="m">зайнято ${R[r].o} з ${R[r].t}</span></span><span><button class="btn s g" onclick="printLocs('${r}')">${ic('print')}</button><button class="x" style="display:inline-flex" onclick="delRow('${r}')">${ic('trash')}</button></span></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
+ if(t==='l'){const L=await api('loc.list'),R={};window._L=L;
+  L.forEach(x=>{const[r,c,h]=x.code.slice(2).split('-').map(Number),o=R[r]=R[r]||{t:0,o:0,c:0,h:0};o.t++;x.pallet&&o.o++;o.c=Math.max(o.c,c);o.h=Math.max(o.h,h)});
+  const rows=Object.keys(R).map(Number).sort((a,b)=>a-b);LN=rows.length?rows[rows.length-1]+1:1;
+  b=`<div class="card"><b>Додати ряди</b><div class="m">Місця створюються самі, у форматі ряд-комірка-полиця. Наступний ряд матиме номер <b>${pad(LN)}</b>.</div>
+<div class="lbl">Скільки рядів додати</div><input id="gn" type="number" inputmode="numeric" value="1" oninput="prevL()">
+<div class="lbl">Скільки комірок у кожному ряду (вздовж стелажа)</div><input id="gc" type="number" inputmode="numeric" value="10" oninput="prevL()">
+<div class="lbl">Скільки полиць у кожній комірці (по висоті)</div><input id="gs" type="number" inputmode="numeric" value="3" oninput="prevL()">
+<div class="tip" id="gp"></div><button class="btn" onclick="genL()">${ic('plus')} Створити</button></div>
+<div class="card"><div class="row"><b>Ряди</b><button class="btn g s" onclick="printLocs('')">${ic('print')} Усі наклейки</button></div>
+${rows.map(r=>{const o=R[r];return `<div class="li"><span><b>Ряд ${pad(r)}</b><br><span class="m">${o.c} комірок × ${o.h} полиць · зайнято ${o.o} з ${o.t}</span></span><span><button class="btn s g" onclick="addCells(${r},${o.c},${o.h})">${ic('plus')} комірки</button><button class="btn s g" onclick="printLocs('${pad(r)}')">${ic('print')}</button><button class="x" style="display:inline-flex" onclick="delRow('${pad(r)}')">${ic('trash')}</button></span></div>`}).join('')||'<p class="m">Рядів ще немає. Створіть перший вище.</p>'}</div>`}
  if(t==='s')b=`<div class="card"><b class="err">Очистити всю історію</b><p class="m">Видаляє всі накладні, коробки, палети й переміщення. Нумерація почнеться з нуля, тому всі старі (тестові) наклейки перестануть працювати. Скасувати не можна.</p>
 <label class="m"><input type="checkbox" id="wall" style="width:auto"> Також видалити товари, склади й місця</label><input id="wt" placeholder="Напишіть слово ОЧИСТИТИ"><button class="btn" onclick="wipe()">${ic('trash')} Очистити</button></div>
 <button class="btn g" onclick="PIN='';sessionStorage.pin='';admin()">Вийти з адмінки</button>`;
  show(bar('Адмін')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади'],['l','Місця'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b,'a');
- if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
+ if(t==='l')prevL();if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
 const editP=id=>{EP=id;adm('p')};
 const saveP=go(async()=>{await api('product.save',{id:EP||undefined,sku:$('#sku').value,name:$('#nm').value});EP=0;toast('Збережено',1);adm('p')});
 const impP=go(async()=>{const r=await api('product.import',{text:$('#imp').value});toast('Завантажено: '+r.count,1);adm('p')});
 const saveW=go(async()=>{await api('wh.save',{code:$('#wc').value,name:$('#wn').value});toast('Склад додано',1);adm('w')});
-const genL=go(async()=>{const g=i=>$('#'+i).value;const r=await api('loc.gen',{r1:g('r1'),r2:g('r2'),c1:g('c1'),c2:g('c2'),s1:g('s1'),s2:g('s2')});toast('Місць у діапазоні: '+r.total,1);adm('l')});
+const pad=n=>String(n).padStart(2,'0');let LN=1;
+function prevL(){const n=+$('#gn').value,c=+$('#gc').value,h=+$('#gs').value,e=$('#gp');if(!(n>0&&c>0&&h>0)){e.innerHTML='Вкажіть числа більші за нуль';return}
+ e.innerHTML=`Буде створено <b>${n*c*h}</b> місць: ${n} ряд. × ${c} комірок × ${h} полиць.<br>Перше місце <b>${pad(LN)}-01-01</b>, останнє <b>${pad(LN+n-1)}-${pad(c)}-${pad(h)}</b>`}
+const genL=go(async()=>{const n=+$('#gn').value,c=+$('#gc').value,h=+$('#gs').value;const r=await api('loc.gen',{r1:LN,r2:LN+n-1,c1:1,c2:c,s1:1,s2:h});toast('Створено місць: '+r.total,1);adm('l')});
+const addCells=go(async(r,c,h)=>{const n=parseInt(prompt('Скільки комірок додати до ряду '+pad(r)+'?','5'));if(!n)return;await api('loc.gen',{r1:r,r2:r,c1:c+1,c2:c+n,s1:1,s2:h});toast('Комірки додано',1);adm('l')});
 const printLocs=r=>printLabels(_L.filter(x=>!r||x.code.slice(2,4)===r).map(x=>locLb(x.code)));
 const delRow=go(async r=>{if(!confirm('Видалити вільні місця ряду '+r+'? Зайняті лишаться.'))return;await api('loc.del',{row:r});adm('l')});
 const reopenR=go(async id=>{if(!confirm('Відкрити прихід знову?'))return;await api('receipt.reopen',{id});adm('r')});
