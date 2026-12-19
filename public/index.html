@@ -20,23 +20,27 @@ main{padding:12px;max-width:640px;margin:auto}
 .bk{border:0;background:var(--c);border-radius:12px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;color:var(--t)}
 h2{font-size:19px;margin:6px 0}.step{font-size:12px;font-weight:700;letter-spacing:1px;color:var(--r);text-transform:uppercase;margin-top:8px}
 .m{color:var(--m);font-size:14px}.ok{color:var(--g)}.err{color:var(--r)}.lbl{font-size:14px;color:var(--m);font-weight:600;margin:10px 0 2px}
-.it{display:flex;align-items:center;gap:12px;width:100%;background:var(--c);border:0;border-radius:14px;padding:13px;margin:8px 0;text-align:left;font-size:16px;color:var(--t)}
+.it{display:flex;align-items:center;gap:12px;width:100%;background:var(--c);border:0;border-radius:16px;padding:14px;margin:8px 0;text-align:left;font-size:16px;color:var(--t);box-shadow:0 1px 3px rgba(0,0,0,.07)}
 .it .ico{width:44px;height:44px;border-radius:12px;background:#fdecec;color:var(--r);display:flex;align-items:center;justify-content:center;flex:0 0 auto}.it .ico .ic{width:24px;height:24px}
 .it .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.it small{color:var(--m);font-size:13px}
 .it .cnt{background:var(--r);color:#fff;border-radius:20px;min-width:26px;padding:2px 8px;text-align:center;font-weight:700;font-size:14px}.it>.ic{color:#9ca3af}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;margin:8px 0;border:0;border-radius:12px;background:var(--r);color:#fff;font-size:17px;font-weight:600}
-.btn.g{background:var(--c);color:var(--t);border:1px solid #cfd3d8}.btn.k{background:var(--g)}.btn.s{padding:10px 14px;font-size:15px;width:auto;margin:3px}.btn[disabled]{opacity:.45}
-.card{background:var(--c);border-radius:14px;padding:14px;margin:10px 0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px 16px;margin:8px 0;border:0;border-radius:14px;background:linear-gradient(180deg,#e5252c,#cc151c);color:#fff;font-size:16px;font-weight:700;letter-spacing:.2px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 14px rgba(215,25,32,.22);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:scale(.98);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btn.g{background:#fff;color:var(--t);border:1.5px solid #d5d9e0;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.btn.k{background:linear-gradient(180deg,#1a9a4a,#137a39);box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 14px rgba(21,128,61,.22)}
+.btn.s{padding:9px 14px;font-size:14px;width:auto;margin:3px;border-radius:999px;box-shadow:none}
+.btn[disabled]{opacity:.45;box-shadow:none}
+.card{background:var(--c);border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .tip{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;background:#e8eefc;color:#1e3a8a;margin:8px 0;font-size:15px}.tip.ok{background:#dcfce7;color:#14532d}.tip.bad{background:#fee2e2;color:#7f1d1d}.tip.warn{background:#fef3c7;color:#78350f}.tip .ic{margin-top:2px}
 input,select,textarea{width:100%;padding:12px;font-size:16px;border:1px solid #c5cad1;border-radius:10px;margin:4px 0;background:#fff;color:var(--t)}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.btn.s,.row>.x,.row>.badge{flex:0 0 auto}
 .big{font-size:30px;font-weight:800;letter-spacing:.5px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.stats div{background:var(--bg);border-radius:10px;padding:10px;text-align:center;color:var(--m);font-size:13px}.stats b{display:block;font-size:26px;color:var(--t)}
-.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:700;background:#e5e7eb}.badge.open{background:#dcfce7;color:var(--g)}.badge.closed{background:#fef3c7;color:#92400e}.badge.stored{background:#ece3ff;color:#5b21b6}.badge.shipped{background:#dbe7ff;color:#1d4ed8}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:700;background:#e5e7eb}.badge.open{background:#dcfce7;color:var(--g)}.badge.closed{background:#fef3c7;color:#92400e}.badge.stored{background:#ece3ff;color:#5b21b6}.badge.emptied{background:#e5e7eb;color:#6b7280}.badge.shipped{background:#dbe7ff;color:#1d4ed8}
 .pg{display:block;height:7px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin:5px 0 0}.pg i{display:block;height:100%;background:var(--g)}
 .li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee;gap:8px}.li:last-child{border:0}
 .x{border:0;background:#fee2e2;color:var(--r);border-radius:10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center}
-.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:10px 2px;border:0;border-radius:10px;background:var(--c);font-size:13px;font-weight:600}.tabs .on{background:var(--r);color:#fff}
+.tabs{display:flex;gap:2px;margin-bottom:10px;background:#e5e7eb;padding:4px;border-radius:12px;overflow-x:auto}.tabs button{flex:1 0 auto;padding:9px 12px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--m);white-space:nowrap}.tabs .on{background:#fff;color:var(--r);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .lg{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;margin:4px 0;font-weight:600;font-size:15px}.lg.y{background:#dcfce7;color:var(--g)}.lg.n{background:#fee2e2;color:var(--r)}
 .rec{background:var(--c);border:2px solid var(--g);border-radius:16px;padding:14px;margin:10px 0;text-align:center}.rec small{color:var(--g);font-weight:700;letter-spacing:1px}.bigp{font-size:46px;font-weight:800;letter-spacing:2px;margin:2px 0}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.grid .btn{margin:0;padding:12px 4px;font-size:16px}
@@ -86,13 +90,17 @@ details{margin:10px 0}summary{color:var(--m);font-size:14px;padding:6px 0}
 <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
 </svg>
-<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v6</small></header>
+<header><img src="/logo.png" alt="kamberg"><span>WMS</span><small>v7</small></header>
 <main id="app"></main>
 <nav id="nav">
 <button data-t="h" onclick="home()"><svg class="ic"><use href="#i-home"/></svg>Головна</button>
 <button data-t="r" onclick="recv()"><svg class="ic"><use href="#i-box"/></svg>Прийом</button>
 <button data-t="s" onclick="warehouse()"><svg class="ic"><use href="#i-warehouse"/></svg>Склад</button>
+<button data-t="c" onclick="pk()"><svg class="ic"><use href="#i-cart"/></svg>Збір</button>
 <button data-t="i" onclick="info()"><svg class="ic"><use href="#i-scan"/></svg>Скан</button>
 <button data-t="a" onclick="admin()"><svg class="ic"><use href="#i-sliders"/></svg>Адмін</button>
 </nav>
@@ -133,7 +141,7 @@ const infoLb=(s,sm,big)=>`<div class="lb pal"><div class="top">${logo}<span>${D(
 <div class="pc">${s.pallet.code}</div><svg class="bc" data-c="${s.pallet.code}"></svg></div>`;
 const shipLb=s=>infoLb(s,'КУДИ →',esc(s.pallet.dest));
 const storeLb=s=>infoLb(s,'НАШ СКЛАД · KAMBERG',s.pallet.loc?`<span style="font-size:27pt">МІСЦЕ ${s.pallet.loc.slice(2)}</span>`:'НА СКЛАДІ');
-const locLb=c=>{const[r,k,h]=c.slice(2).split('-');return `<div class="lb box"><div class="top">${logo}<span>МІСЦЕ</span></div><div class="lc">${c.slice(2)}</div><div class="ls">ряд ${r} · комірка ${k} · полиця ${h}</div><svg class="bc" data-c="${c}"></svg></div>`};
+const locLb=c=>{const[r,k,h]=c.slice(2).split('-');return `<div class="lb box"><div class="top">${logo}<span>${c[0]==='K'?'ЗОНА ЗБОРУ':'МІСЦЕ'}</span></div><div class="lc">${c.slice(2)}</div><div class="ls">ряд ${r} · комірка ${k} · полиця ${h}</div><svg class="bc" data-c="${c}"></svg></div>`};
 // ================= ГОЛОВНА =================
 const home=go(async()=>{const d=await api('dash'),free=d.locTotal-d.locOcc;
  show(bar('Головна')+(!d.rcOpen&&!d.locTotal?tip('Початок роботи: в розділі «Адмін» додайте товари, накладну й місця на складі.','warn'):'')+
@@ -141,7 +149,9 @@ const home=go(async()=>{const d=await api('dash'),free=d.locTotal-d.locOcc;
  item('box','Накладні в роботі','маркування й завершення контейнера','mark()',d.rcOpen)+
  item('layers','Палети в роботі',`відкриті: ${d.palOpen} · закриті: ${d.palClosed}`,'pal()',d.palOpen+d.palClosed)+
  item('pin','Чекають місця на складі','присвоїти палетам місця','put()',d.wait)+
- item('grid','Вільні місця',`${free} з ${d.locTotal}`,'put()',''),'h')});
+ item('list','Заявки на збір','зібрати товар із зони збору','ord()',d.ordOpen)+
+ item('move','Поповнення зони збору','не вистачає товару для заявок','repl()',d.defN)+
+ item('grid','Вільні місця зберігання',`${free} з ${d.locTotal}`,'put()',''),'h')});
 // ================= ПРИЙОМ =================
 const recv=go(async()=>{const d=await api('dash');show(bar('Прийом товару')+tip('Іти по порядку: 1 → 2 → 3.')+
  item('box','1. Маркування','накладна → скільки шт в коробці → друк наклейок','mark()',d.rcOpen)+
@@ -173,7 +183,7 @@ const finishR=go(async id=>{const c=await api('receipt.check',{id});show(bar('З
  :tip('Кількість не збігається з накладною. Напишіть уточнення — без нього прихід не завершити.','warn')+`<textarea id="fnote" rows="3" placeholder="Напр.: недовезли 2 коробки, акт №…"></textarea><button class="btn" onclick="doFinish(${id})">Завершити з розбіжністю</button>`),'r')});
 const doFinish=go(async id=>{const n=$('#fnote');await api('receipt.finish',{id,note:n?n.value:''});toast('Прихід завершено — товар оприбутковано',1);markR(id)});
 // 2. Палети
-const ST={open:'відкрита',closed:'закрита',stored:'на нашому складі',shipped:'відправлена'};
+const ST={open:'відкрита',closed:'закрита',stored:'на нашому складі',shipped:'відправлена',emptied:'порожня'};
 let CP=null,pend=null,MIX=false,WH=[],PS=null;
 function pal(){show(bar('Палети','recv()')+`<div id="pv"></div>`+camHTML()+`<div id="lg"></div>`,'r');onScan=palScan;CP?palView(CP):palHome()}
 const palHome=go(async()=>{const l=await api('pallet.list');CP=null;$('#pv').innerHTML=`<button class="btn" style="margin-top:0" onclick="newPal()">${ic('plus')} Нова палета</button>
@@ -189,7 +199,7 @@ async function palScan(c){c=c.trim();
  else throw new Error('Невідомий код: '+c)}
 async function addB(b){try{const s=await api('pallet.add',{pallet:CP,box:b,mixed:MIX});palRender(s);log(s.added.name+' · '+s.added.qty+' шт',1)}catch(e){log(e.message,0)}}
 function palRender(s){const p=s.pallet,t=s.tot;CP=p.code;PS=s;
- const tips={open:t.boxes?'Додавайте коробки — скануйте їх. Коли закінчили, натисніть «Закрити палету».':'Скануйте коробки, які ставите на цю палету.',closed:'Палета закрита. Оберіть, що з нею робити далі.',stored:p.loc?`Палета стоїть на місці <b>${p.loc.slice(2)}</b>.`:'Палета на нашому складі. Далі — присвоїти їй місце.',shipped:`Відправлено на склад <b>${esc(p.dest)}</b>. Товар списано з нашого складу.`};
+ const tips={open:t.boxes?'Додавайте коробки — скануйте їх. Коли закінчили, натисніть «Закрити палету».':'Скануйте коробки, які ставите на цю палету.',closed:'Палета закрита. Оберіть, що з нею робити далі.',emptied:'Палета порожня — усі коробки перенесено в зону збору.',stored:p.loc?`Палета стоїть на місці <b>${p.loc.slice(2)}</b>.`:'Палета на нашому складі. Далі — присвоїти їй місце.',shipped:`Відправлено на склад <b>${esc(p.dest)}</b>. Товар списано з нашого складу.`};
  const whs=WH.map(w=>`<button class="btn g" onclick="doShip('${w.code}')">${ic('truck')} ${esc(w.name)}</button>`).join('')||'<div class="m">Складів немає — додайте в Адмін → Склади.</div>';
  let act='';
  if(p.status==='open')act=(t.boxes?`<button class="btn k" onclick="closeP()">${ic('check')} Закрити палету</button>`:'')+`<button class="btn g s" onclick="printLabels([palLb('${p.code}')])">${ic('print')} Штрихкод палети</button>
@@ -239,25 +249,91 @@ const warehouse=go(async()=>{const d=await api('dash');show(bar('Склад')+`<
  item('pin','Розміщення палет','присвоїти палетам місця на стелажах','put()',d.wait)+
  item('search','Де лежить товар','пошук за назвою або місцем','where()','')+
  item('chart','Залишки','чистий залишок і склади призначення','stock()',''),'s')});
-const where=go(async()=>{const d=await api('where'),g={};d.forEach(r=>(g[r.name]=g[r.name]||[]).push(r));
+const where=go(async()=>{const d=await api('where'),g={},pq={};d.store.forEach(r=>(g[r.name]=g[r.name]||[]).push(r));d.pick.forEach(r=>pq[r.name]=(pq[r.name]||0)+r.qty);
  show(bar('Де лежить товар','warehouse()')+`<input placeholder="Пошук товару чи місця…" oninput="document.querySelectorAll('.wi').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')">`+
- (Object.keys(g).map(n=>`<div class="card wi"><b>${esc(n)}</b>${g[n].map(r=>`<div class="li"><span><b>${r.loc?r.loc.slice(2):'місце не присвоєно'}</b><br><span class="m">${r.pallet}</span></span><b>${r.qty} шт</b></div>`).join('')}</div>`).join('')||tip('Поки немає палет, прийнятих на склад.')),'s')});
+ (Object.keys(g).map(n=>`<div class="card wi"><b>${esc(n)}</b><div class="m">У зоні збору: ${pq[n]||0} шт</div>${g[n].map(r=>`<div class="li"><span><b>${r.loc?r.loc.slice(2):'місце не присвоєно'}</b><br><span class="m">${r.pallet}</span></span><span style="text-align:right"><b>${r.qty} шт</b><br><button class="btn s g" onclick="toPick(${r.product_id},'${r.pallet}')">${ic('move')} в зону збору</button></span></div>`).join('')}</div>`).join('')||tip('Поки немає палет, прийнятих на склад.')),'s')});
 const stock=go(async()=>{const d=await api('stock'),g={};d.dest.forEach(r=>(g[r.wh]=g[r.wh]||[]).push(r));
- const neg=d.main.some(r=>r.posted-r.shipped<0),pend=d.main.some(r=>r.pending);
- show(bar('Залишки','warehouse()')+`<div class="card"><b>Наш склад — чистий залишок</b><div class="m">= прийнято (завершені контейнери) − відправлено на інші склади</div>
-${d.main.map(r=>{const net=r.posted-r.shipped;return `<div class="li"><span><b>${esc(r.name)}</b><br><span class="m">прийнято ${r.posted} · відправлено ${r.shipped}${r.pending?` · у контейнері (не завершено) ${r.pending}`:''}</span></span><span style="text-align:right"><b class="${net<0?'err':''}" style="font-size:22px">${net}</b>${r.pending?`<br><span class="m">фактично ${net+r.pending}</span>`:''}</span></div>`}).join('')||'<p class="m">Руху ще не було</p>'}</div>`+
+ const neg=d.main.some(r=>r.posted-r.shipped-r.issued<0),pend=d.main.some(r=>r.pending);
+ show(bar('Залишки','warehouse()')+`<div class="card"><b>Наш склад — чистий залишок</b><div class="m">= прийнято (завершені контейнери) − відправлено на інші склади − видано по заявках</div>
+${d.main.map(r=>{const net=r.posted-r.shipped-r.issued;return `<div class="li"><span><b>${esc(r.name)}</b><br><span class="m">прийнято ${r.posted} · відправлено ${r.shipped}${r.issued?` · видано зі збору ${r.issued}`:''}${r.pending?` · у контейнері (не завершено) ${r.pending}`:''}</span></span><span style="text-align:right"><b class="${net<0?'err':''}" style="font-size:22px">${net}</b>${r.pending?`<br><span class="m">фактично ${net+r.pending}</span>`:''}</span></div>`}).join('')||'<p class="m">Руху ще не було</p>'}</div>`+
  (neg||pend?tip((neg?'Мінус — це нормально, поки контейнер не завершено: переміщення вже відправлені, а прихід ще не оприбутковано. ':'')+'Після «Закінчили контейнер» залишок вирівнюється.'):'')+
  Object.keys(g).map(w=>`<div class="card"><b>${esc(w)}</b>${g[w].map(r=>`<div class="li"><span>${esc(r.name)}<br><span class="m">${r.boxes} кор.</span></span><b style="font-size:20px">${r.qty}</b></div>`).join('')}</div>`).join(''),'s')});
+// ================= ЗБІР =================
+const pk=go(async()=>{const d=await api('dash');show(bar('Збір')+
+ item('list','Збір за накладними','обрати заявку й збирати товар із зони збору','ord()',d.ordOpen)+
+ item('move','Поповнення зони збору','принести товар зі зберігання, де не вистачає','repl()',d.defN)+
+ item('box','Перемістити в зону збору','вручну: взяти коробки з палети й поставити на місце збору','mvStart()','')+
+ item('grid','Залишки зони збору','що й на яких місцях лежить','pkStock()',''),'c')});
+const srch=`<input placeholder="Пошук…" oninput="document.querySelectorAll('.wi').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')">`;
+const pkStock=go(async()=>{const d=await api('where'),g={};d.pick.forEach(r=>(g[r.name]=g[r.name]||[]).push(r));
+ show(bar('Залишки зони збору','pk()')+srch+(Object.keys(g).map(n=>`<div class="card wi"><b>${esc(n)}</b>${g[n].map(r=>`<div class="li"><span><b>${r.loc.slice(2)}</b><br><span class="m">${r.boxes} кор.</span></span><b>${r.qty} шт</b></div>`).join('')}</div>`).join('')||tip('У зоні збору поки порожньо.')),'c')});
+// --- Збір за накладними ---
+let OID=0,OL=null,OD=null;
+const ord=go(async()=>{const l=(await api('order.list')).sort((a,b)=>a.status.startsWith('done')-b.status.startsWith('done'));
+ show(bar('Збір за накладними','pk()')+tip('Оберіть заявку, яку збираєте.')+(l.map(o=>{const f=o.status.startsWith('done');return `<button class="it" onclick="ordR(${o.id})"><span class="ico">${ic(f?'check':'list')}</span><span class="tx"><b>Заявка № ${esc(o.number)}</b><small>${esc(o.customer||'')}${f?' · завершено':' · зібрано '+o.got+' з '+o.need+' шт'}</small>${f?'':`<span class="pg"><i style="width:${o.need?Math.min(100,o.got/o.need*100):0}%"></i></span>`}</span>${ic('chev')}</button>`}).join('')||tip('Заявок ще немає. Додайте в Адмін → Заявки.','warn')),'c')});
+function ordR(id){OID=id;OL=null;show(bar('Збір заявки','ord()')+`<div id="ob"></div>`+camHTML()+`<div id="lg"></div>`,'c');onScan=ordScan;ordDraw()}
+const ordDraw=go(async()=>{const d=await api('order.get',{id:OID});OD=d;const O=d.order,fin=O.status.startsWith('done'),L=d.lines;
+ const need=L.reduce((a,l)=>a+l.need,0),got=L.reduce((a,l)=>a+l.picked,0);
+ const open=L.filter(l=>l.picked<l.need);let cur=L.find(l=>l.id===OL&&l.picked<l.need)||open.find(l=>l.avail>0)||open[0];OL=cur?cur.id:null;
+ let h=`<div class="card"><div class="row"><b style="font-size:19px">Заявка № ${esc(O.number)}</b><span class="m" style="text-align:right">${esc(O.customer||'')}</span></div><span class="pg"><i style="width:${need?Math.min(100,got/need*100):0}%"></i></span><div class="m" style="margin-top:4px">зібрано ${got} з ${need} шт</div></div>`;
+ if(fin)h+=tip('Заявку завершено'+(O.status==='done_short'?' <b>з недобором</b>: '+esc(O.note):'.'),'ok');
+ else if(!cur)h+=tip('Усе зібрано.','ok');
+ else{const left=cur.need-cur.picked,f=cur.locs[0];
+  if(!f)h+=tip(`Товару <b>${esc(cur.name)}</b> немає в зоні збору. Він уже у списку «Поповнення» — його принесе колега. Збирайте інші позиції.`,'bad')+`<button class="btn g" onclick="repl()">${ic('move')} До поповнення</button>`;
+  else{const n=Math.min(left,f.qty);h+=`<div class="rec"><small>ЗБИРАЙТЕ</small><div style="font-weight:700;margin-top:4px">${esc(cur.name)}</div><div class="bigp">${f.loc.slice(2)}</div><div class="m">візьміть <b>${n} шт</b> · на місці є ${f.qty} шт${f.qty<left?' · не вистачає '+(left-f.qty)+' шт':''}</div>
+<button class="btn k" onclick="pickDo(${cur.id},'${f.loc}',${n})">${ic('check')} Взяв ${n} шт</button><button class="btn g s" onclick="pickQty(${cur.id},'${f.loc}',${Math.min(left,f.qty)})">Інша кількість</button></div>`+
+   (cur.locs.length>1?`<div class="m">Є ще: ${cur.locs.slice(1).map(x=>x.loc.slice(2)+' ('+x.qty+' шт)').join(', ')}</div>`:'')+tip('Підтвердьте кнопкою або скануйте штрихкод місця чи коробки.')}}
+ h+=`<div class="card"><b>Позиції заявки</b>${L.map(l=>{const dn=l.picked>=l.need;return `<div class="li" ${dn||fin?'':`onclick="OL=${l.id};ordDraw()"`}><span>${ic(dn?'check':'box')} ${esc(l.name)}<br><span class="m">${l.picked} з ${l.need} шт${!dn&&!l.avail?' · немає в зоні збору':''}</span></span>${l.id===OL&&!fin?'<span class="badge open">зараз</span>':''}</div>`}).join('')}</div>`;
+ if(d.picks.length)h+=`<div class="card"><b>Останні взяття</b>${d.picks.map(k=>`<div class="li"><span>${esc(k.name)}<br><span class="m">${k.loc.slice(2)} · ${k.qty} шт</span></span>${fin?'':`<button class="x" onclick="undoPick(${k.id})">${ic('undo')}</button>`}</div>`).join('')}</div>`;
+ if(!fin){const all=open.length===0;h+=all?`<button class="btn k" onclick="finOrd()">${ic('flag')} Завершити збір</button>`:`<details><summary>Завершити з недобором</summary><textarea id="onote" rows="2" placeholder="Причина недобору"></textarea><button class="btn" onclick="finOrd()">Завершити з недобором</button></details>`}
+ $('#ob').innerHTML=h});
+const pickDo=go(async(line,loc,qty,box)=>{const r=await api('pick',{line_id:line,loc,box,qty});beep(1);toast('Взято '+r.took+' шт',1);await ordDraw()});
+const pickQty=go(async(line,loc,max)=>{const q=parseInt(prompt('Скільки штук взяли? (до '+max+')',max));if(!q)return;await pickDo(line,loc,q)});
+const undoPick=go(async id=>{await api('pick.undo',{id});await ordDraw()});
+const finOrd=go(async()=>{const n=$('#onote');await api('order.finish',{id:OID,note:n?n.value:''});toast('Заявку завершено',1);await ordDraw()});
+async function ordScan(c){c=c.trim();if(!OL)throw new Error('Немає позиції для збору');
+ if(c.startsWith('K-'))await pickDo(OL,c);else if(c[0]==='B')await pickDo(OL,null,null,c);else throw new Error('Скануйте місце зони збору або коробку')}
+// --- Поповнення зони збору ---
+const repl=go(async()=>{const l=await api('repl.list');show(bar('Поповнення зони збору','pk()')+tip('Тут товар, якого в зоні збору не вистачає для відкритих заявок. Принесіть його зі зберігання.')+
+ (l.map(x=>`<button class="it" onclick="RS={pid:0};replP(${x.product_id})"><span class="ico">${ic('move')}</span><span class="tx"><b>${esc(x.name)}</b><small>не вистачає <b>${x.deficit}</b> шт · у зоні збору ${x.avail}${x.store_qty?' · на зберіганні '+x.store_qty+' шт':' · на зберіганні немає'}</small></span>${x.urgent?'<span class="badge closed">терміново</span>':''}${ic('chev')}</button>`).join('')||tip('Дефіциту немає: для всіх відкритих заявок товару в зоні збору вистачає.','ok')),'c')});
+const mvStart=go(async()=>{const d=await api('where'),g={};d.store.forEach(r=>{const o=g[r.product_id]=g[r.product_id]||{name:r.name,sku:r.sku,q:0};o.q+=r.qty});
+ show(bar('Перемістити в зону збору','pk()')+tip('Оберіть товар, який переносите зі зберігання в зону збору.')+srch+(Object.keys(g).map(id=>`<button class="it wi" onclick="RS={pid:0};replP(${id})"><span class="ico">${ic('box')}</span><span class="tx"><b>${esc(g[id].name)}</b><small>${esc(g[id].sku)} · на зберіганні ${g[id].q} шт</small></span>${ic('chev')}</button>`).join('')||tip('На складі немає палет із товаром.','warn')),'c')});
+let RS={pid:0,pallet:null,loc:null,d:null};
+const toPick=(pid,pallet)=>{RS={pid,pallet,loc:null,d:null};replP(pid)};
+function replP(pid){if(RS.pid!==pid)RS={pid,pallet:null,loc:null,d:null};show(bar('Перенесення в зону збору','repl()')+`<div id="rv"></div>`+camHTML()+`<div id="lg"></div>`,'c');onScan=replScan;replDraw()}
+const replDraw=go(async()=>{const d=await api('repl.sources',{product_id:RS.pid});RS.d=d;const p=d.product;let pal=d.pallets.find(x=>x.code===RS.pallet);if(!pal)RS.pallet=null;
+ let h=`<div class="card"><b>${esc(p.name)}</b><div class="m">${esc(p.sku)}</div>${d.deficit>0?`<div style="margin-top:6px">Не вистачає в зоні збору: <b class="err">${d.deficit} шт</b> <span class="m">(потрібно ${d.need}, є ${d.avail})</span></div>`:`<div class="m" style="margin-top:6px">У зоні збору зараз: ${d.avail} шт</div>`}</div>`;
+ h+=`<div class="step">Крок 1 · Звідки взяти</div>`;
+ if(!d.pallets.length)h+=tip('На зберіганні цього товару немає.','bad');
+ else if(pal)h+=`<div class="card row"><span><b>${pal.code}</b><br><span class="m">місце ${pal.loc?pal.loc.slice(2):'—'} · ${pal.boxes} кор. по ${pal.per} шт</span></span><button class="btn g s" onclick="RS.pallet=null;replDraw()">Змінити</button></div>`;
+ else h+=d.pallets.map(x=>`<button class="it" onclick="RS.pallet='${x.code}';replDraw()"><span class="ico">${ic('layers')}</span><span class="tx"><b>${x.code}</b><small>місце ${x.loc?x.loc.slice(2):'—'} · ${x.boxes} кор. · ${x.qty} шт</small></span>${ic('chev')}</button>`).join('')+tip('Або скануйте штрихкод палети.');
+ h+=`<div class="step">Крок 2 · Куди поставити</div>`;
+ if(RS.loc)h+=`<div class="card row"><span><b style="font-size:22px">${RS.loc.slice(2)}</b><br><span class="m">зона збору</span></span><button class="btn g s" onclick="RS.loc=null;replDraw()">Змінити</button></div>`;
+ else{const rec=d.mine[0]?d.mine[0].loc:d.free[0];
+  h+=rec?`<div class="rec"><small>РЕКОМЕНДУЄМО</small><div class="bigp">${rec.slice(2)}</div><div class="m">${d.mine[0]?'Тут цей товар уже лежить ('+d.mine[0].qty+' шт)':'Вільне місце в зоні збору'}</div><button class="btn k" onclick="RS.loc='${rec}';replDraw()">Поставити сюди</button></div>`:tip('У зоні збору немає вільних місць. Створіть їх: Адмін → Місця → Зона збору.','bad');
+  const oth=[...d.mine.slice(1).map(x=>x.loc),...d.free.filter(c=>c!==rec)].slice(0,30);
+  if(oth.length)h+=`<details><summary>Інше місце</summary><div class="grid">${oth.map(c=>`<button class="btn g" onclick="RS.loc='${c}';replDraw()">${c.slice(2)}</button>`).join('')}</div></details>`;
+  h+=tip('Або скануйте штрихкод місця зони збору.')}
+ if(pal&&RS.loc){const def=d.deficit>0?Math.min(pal.boxes,Math.ceil(d.deficit/pal.per)):1;
+  h+=`<div class="step">Крок 3 · Скільки коробок</div><div class="card"><div class="lbl">Кількість коробок (по ${pal.per} шт)</div><input id="tn" type="number" inputmode="numeric" value="${def}" min="1" max="${pal.boxes}"><button class="btn k" onclick="doTake()">${ic('move')} Перенести в зону збору</button><div class="m">Або скануйте коробки камерою — кожна піде на місце ${RS.loc.slice(2)}.</div></div>`}
+ $('#rv').innerHTML=h});
+const doTake=go(async()=>{const r=await api('pallet.take',{pallet:RS.pallet,product_id:RS.pid,count:$('#tn').value,loc:RS.loc});RS.pallet=null;await replDraw();log('Перенесено '+r.moved+' кор. ('+r.qty+' шт) → '+RS.loc.slice(2),1)});
+async function replScan(c){c=c.trim();
+ if(c[0]==='P'){if(!RS.d.pallets.find(x=>x.code===c))throw new Error('На палеті '+c+' немає цього товару');RS.pallet=c;await replDraw();log('Палета '+c,1)}
+ else if(c.startsWith('K-')){RS.loc=c;await replDraw();log('Місце '+c.slice(2),1)}
+ else if(c[0]==='B'){if(!RS.loc)throw new Error('Спершу оберіть або скануйте місце зони збору');await api('box.topick',{box:c,loc:RS.loc,product_id:RS.pid});await replDraw();log(c+' → '+RS.loc.slice(2),1)}
+ else throw new Error('Скануйте палету, місце або коробку')}
 // ================= СКАН / ІНФОРМАЦІЯ =================
 function info(){show(bar('Скан')+tip('Скануйте будь-який штрихкод — коробку, палету, місце чи склад — і побачите, що це і де воно.')+camHTML()+`<div id="iv"></div>`,'i');onScan=showInfo}
 const showInfo=async c=>{const d=await api('info',{code:c});beep(1);let h='';
- if(d.type==='box')h=`<div class="card"><div class="big">${d.box.code}</div><b>${esc(d.box.name)}</b><p>${esc(d.box.sku)} · <b>${d.box.qty} шт</b></p><p class="m">Палета: ${d.box.pallet_code?`<a href="#" onclick="showInfo('${d.box.pallet_code}');return false">${d.box.pallet_code}</a>`:'не приписана'}</p></div>`;
+ if(d.type==='box')h=`<div class="card"><div class="big">${d.box.code}</div><b>${esc(d.box.name)}</b><p>${esc(d.box.sku)} · <b>${d.box.qty} шт</b></p><p class="m">${d.box.loc?`Зона збору: <b>${d.box.loc.slice(2)}</b> · залишок ${d.box.qty-d.box.picked} з ${d.box.qty} шт`:'Палета: '+(d.box.pallet_code?`<a href="#" onclick="showInfo('${d.box.pallet_code}');return false">${d.box.pallet_code}</a>`:'не приписана')}</p></div>`;
  if(d.type==='pallet')h=`<div class="card"><div class="big">${d.pallet.code}</div><p class="m">${ST[d.pallet.status]}${d.pallet.dest?' → '+esc(d.pallet.dest):''}${d.pallet.loc?' · місце <b>'+d.pallet.loc.slice(2)+'</b>':''}</p><div class="stats"><div><b>${d.tot.boxes}</b>коробок</div><div><b>${d.tot.qty}</b>штук</div></div>${d.items.map(i=>`<p><b>${esc(i.name)}</b><br>${i.qty} шт · ${i.boxes} кор.</p>`).join('')}</div>`;
  if(d.type==='wh')h=`<div class="card"><div class="big">${esc(d.wh.name)}</div><b>Історія переміщень</b>${d.moves.map(m=>`<div class="li"><div>${m.ts.slice(0,16)} · <b>${m.pallet_code}</b><br><span class="m">${esc(m.content||'')}</span></div></div>`).join('')||'<p class="m">Поки немає</p>'}</div>`;
  if(d.type==='loc'){const[r,k,hh]=d.loc.code.slice(2).split('-');h=`<div class="card"><div class="big">${d.loc.code.slice(2)}</div><div class="m">ряд ${r} · комірка ${k} · полиця ${hh}</div>${d.pallet?`<p><b>${d.pallet.pallet.code}</b> — ${d.pallet.tot.qty} шт, ${d.pallet.tot.boxes} кор.</p>${d.pallet.items.map(i=>`<p>${esc(i.name)}: <b>${i.qty} шт</b></p>`).join('')}`:'<p class="ok"><b>Вільно</b></p>'}</div>`}
+ if(d.type==='ploc')h=`<div class="card"><div class="big">${d.loc.code.slice(2)}</div><div class="m">зона збору</div>${d.boxes.map(x=>`<p>${esc(x.name)}: <b>${x.rem} шт</b> <span class="m">${x.code}</span></p>`).join('')||'<p class="ok"><b>Вільно</b></p>'}</div>`
  $('#iv').innerHTML=h};
 // ================= АДМІН =================
-let AT='p',PR=[],EP=0;
+let AT='p',PR=[],EP=0,LZ='L';
 function admin(){if(!PIN){show(bar('Адмін')+`<div class="card"><div class="lbl">PIN адміністратора</div><input id="pin" type="password" inputmode="numeric"><button class="btn" onclick="PIN=$('#pin').value;sessionStorage.pin=PIN;admin()">Увійти</button></div>`,'a');return}adm(AT)}
 const adm=go(async t=>{AT=t;PR=await api('product.list');const ws=await api('wh.list');let b='';
  if(t==='p')b=`<div class="card"><b>${EP?'Редагувати товар':'Новий товар'}</b><input id="sku" placeholder="Артикул"><input id="nm" placeholder="Назва"><button class="btn" onclick="saveP()">Зберегти</button></div>
@@ -267,10 +343,13 @@ const adm=go(async t=>{AT=t;PR=await api('product.list');const ws=await api('wh.
 <div class="card"><b>Склади</b>${ws.map(w=>`<div class="li"><span>${esc(w.name)}<br><span class="m">${w.code}</span></span><button class="btn s g" onclick='printLabels([whLb(${JSON.stringify(w)})])'>${ic('print')}</button></div>`).join('')||'<p class="m">Немає</p>'}</div>`;
  if(t==='r'){const rs=await api('receipt.list');b=`<div class="card"><b>Нова прихідна накладна</b><input id="rn" placeholder="Номер накладної"><datalist id="pl">${PR.map(p=>`<option value="${esc(p.sku)} · ${esc(p.name)}">`).join('')}</datalist><div id="rl"></div><button class="btn g" onclick="addL()">${ic('plus')} Рядок товару</button><button class="btn" onclick="saveR()">Зберегти накладну</button></div>
 <div class="card"><b>Накладні</b>${rs.map(r=>`<div class="li"><span>№ ${esc(r.number)}<br><span class="m">${r.expected} шт · промарковано ${r.marked}</span></span><span>${r.status&&r.status!=='open'?`<button class="btn s g" onclick="reopenR(${r.id})">${ic('undo')}</button>`:''}<button class="x" style="display:inline-flex" onclick="delR(${r.id})">${ic('trash')}</button></span></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
- if(t==='l'){const L=await api('loc.list'),R={};window._L=L;
-  L.forEach(x=>{const[r,c,h]=x.code.slice(2).split('-').map(Number),o=R[r]=R[r]||{t:0,o:0,c:0,h:0};o.t++;x.pallet&&o.o++;o.c=Math.max(o.c,c);o.h=Math.max(o.h,h)});
+ if(t==='o'){const os=await api('order.list');b=`<div class="card"><b>Нова заявка на збір</b><input id="on" placeholder="Номер заявки / накладної"><input id="oc" placeholder="Клієнт / куди (необов'язково)"><datalist id="pl">${PR.map(p=>`<option value="${esc(p.sku)} · ${esc(p.name)}">`).join('')}</datalist><div id="ol"></div><button class="btn g" onclick="addOL()">${ic('plus')} Рядок товару</button><button class="btn" onclick="saveO()">Зберегти заявку</button></div>
+<div class="card"><b>Заявки</b>${os.map(o=>`<div class="li"><span>№ ${esc(o.number)} ${esc(o.customer||'')}<br><span class="m">${o.need} шт · зібрано ${o.got}${o.status.startsWith('done')?' · завершено':''}</span></span><span>${o.status.startsWith('done')?`<button class="btn s g" onclick="reopenO(${o.id})">${ic('undo')}</button>`:''}<button class="x" style="display:inline-flex" onclick="delO(${o.id})">${ic('trash')}</button></span></div>`).join('')||'<p class="m">Немає</p>'}</div>`}
+ if(t==='l'){const A=await api('loc.list'),L=A.filter(x=>x.code[0]===LZ),R={};window._L=A;
+  L.forEach(x=>{const[r,c,h]=x.code.slice(2).split('-').map(Number),o=R[r]=R[r]||{t:0,o:0,c:0,h:0};o.t++;(x.pallet||x.pq>0)&&o.o++;o.c=Math.max(o.c,c);o.h=Math.max(o.h,h)});
   const rows=Object.keys(R).map(Number).sort((a,b)=>a-b);LN=rows.length?rows[rows.length-1]+1:1;
-  b=`<div class="card"><b>Додати ряди</b><div class="m">Місця створюються самі, у форматі ряд-комірка-полиця. Наступний ряд матиме номер <b>${pad(LN)}</b>.</div>
+  b=`<div class="tabs"><button class="${LZ==='L'?'on':''}" onclick="LZ='L';adm('l')">Зона зберігання</button><button class="${LZ==='K'?'on':''}" onclick="LZ='K';adm('l')">Зона збору</button></div>
+<div class="card"><b>Додати ряди — ${LZ==='K'?'зона збору':'зона зберігання'}</b><div class="m">Місця створюються самі, у форматі ряд-комірка-полиця. Наступний ряд матиме номер <b>${pad(LN)}</b>.</div>
 <div class="lbl">Скільки рядів додати</div><input id="gn" type="number" inputmode="numeric" value="1" oninput="prevL()">
 <div class="lbl">Скільки комірок у кожному ряду (вздовж стелажа)</div><input id="gc" type="number" inputmode="numeric" value="10" oninput="prevL()">
 <div class="lbl">Скільки полиць у кожній комірці (по висоті)</div><input id="gs" type="number" inputmode="numeric" value="3" oninput="prevL()">
@@ -280,8 +359,8 @@ ${rows.map(r=>{const o=R[r];return `<div class="li"><span><b>Ряд ${pad(r)}</b
  if(t==='s')b=`<div class="card"><b class="err">Очистити всю історію</b><p class="m">Видаляє всі накладні, коробки, палети й переміщення. Нумерація почнеться з нуля, тому всі старі (тестові) наклейки перестануть працювати. Скасувати не можна.</p>
 <label class="m"><input type="checkbox" id="wall" style="width:auto"> Також видалити товари, склади й місця</label><input id="wt" placeholder="Напишіть слово ОЧИСТИТИ"><button class="btn" onclick="wipe()">${ic('trash')} Очистити</button></div>
 <button class="btn g" onclick="PIN='';sessionStorage.pin='';admin()">Вийти з адмінки</button>`;
- show(bar('Адмін')+`<div class="tabs">${[['p','Товари'],['r','Накладні'],['w','Склади'],['l','Місця'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b,'a');
- if(t==='l')prevL();if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
+ show(bar('Адмін')+`<div class="tabs">${[['p','Товари'],['r','Прихід'],['o','Заявки'],['w','Склади'],['l','Місця'],['s','Сервіс']].map(x=>`<button class="${t===x[0]?'on':''}" onclick="adm('${x[0]}')">${x[1]}</button>`).join('')}</div>`+b,'a');
+ if(t==='l')prevL();if(t==='o')addOL();if(t==='r')addL();if(EP&&t==='p'){const p=PR.find(x=>x.id===EP);$('#sku').value=p.sku;$('#nm').value=p.name}});
 const editP=id=>{EP=id;adm('p')};
 const saveP=go(async()=>{await api('product.save',{id:EP||undefined,sku:$('#sku').value,name:$('#nm').value});EP=0;toast('Збережено',1);adm('p')});
 const impP=go(async()=>{const r=await api('product.import',{text:$('#imp').value});toast('Завантажено: '+r.count,1);adm('p')});
@@ -289,12 +368,16 @@ const saveW=go(async()=>{await api('wh.save',{code:$('#wc').value,name:$('#wn').
 const pad=n=>String(n).padStart(2,'0');let LN=1;
 function prevL(){const n=+$('#gn').value,c=+$('#gc').value,h=+$('#gs').value,e=$('#gp');if(!(n>0&&c>0&&h>0)){e.innerHTML='Вкажіть числа більші за нуль';return}
  e.innerHTML=`Буде створено <b>${n*c*h}</b> місць: ${n} ряд. × ${c} комірок × ${h} полиць.<br>Перше місце <b>${pad(LN)}-01-01</b>, останнє <b>${pad(LN+n-1)}-${pad(c)}-${pad(h)}</b>`}
-const genL=go(async()=>{const n=+$('#gn').value,c=+$('#gc').value,h=+$('#gs').value;const r=await api('loc.gen',{r1:LN,r2:LN+n-1,c1:1,c2:c,s1:1,s2:h});toast('Створено місць: '+r.total,1);adm('l')});
-const addCells=go(async(r,c,h)=>{const n=parseInt(prompt('Скільки комірок додати до ряду '+pad(r)+'?','5'));if(!n)return;await api('loc.gen',{r1:r,r2:r,c1:c+1,c2:c+n,s1:1,s2:h});toast('Комірки додано',1);adm('l')});
-const printLocs=r=>printLabels(_L.filter(x=>!r||x.code.slice(2,4)===r).map(x=>locLb(x.code)));
-const delRow=go(async r=>{if(!confirm('Видалити вільні місця ряду '+r+'? Зайняті лишаться.'))return;await api('loc.del',{row:r});adm('l')});
+const genL=go(async()=>{const n=+$('#gn').value,c=+$('#gc').value,h=+$('#gs').value;const r=await api('loc.gen',{zone:LZ,r1:LN,r2:LN+n-1,c1:1,c2:c,s1:1,s2:h});toast('Створено місць: '+r.total,1);adm('l')});
+const addCells=go(async(r,c,h)=>{const n=parseInt(prompt('Скільки комірок додати до ряду '+pad(r)+'?','5'));if(!n)return;await api('loc.gen',{zone:LZ,r1:r,r2:r,c1:c+1,c2:c+n,s1:1,s2:h});toast('Комірки додано',1);adm('l')});
+const printLocs=r=>printLabels(_L.filter(x=>x.code[0]===LZ&&(!r||x.code.slice(2,4)===r)).map(x=>locLb(x.code)));
+const delRow=go(async r=>{if(!confirm('Видалити вільні місця ряду '+r+'? Зайняті лишаться.'))return;await api('loc.del',{row:r,zone:LZ});adm('l')});
 const reopenR=go(async id=>{if(!confirm('Відкрити прихід знову?'))return;await api('receipt.reopen',{id});adm('r')});
 const wipe=go(async()=>{if($('#wt').value.trim().toUpperCase()!=='ОЧИСТИТИ')throw new Error('Напишіть слово ОЧИСТИТИ');if(!confirm('Точно видалити всю історію?'))return;await api('wipe',{all:$('#wall').checked});CP=null;PC=null;pend=null;LOG=[];toast('Все очищено',1);adm('s')});
+function addOL(){$('#ol').insertAdjacentHTML('beforeend',`<div class="row"><input list="pl" placeholder="Товар (артикул чи назва)"><input type="number" inputmode="numeric" placeholder="шт" style="max-width:90px"><button class="x" onclick="this.parentNode.remove()">${ic('x')}</button></div>`)}
+const saveO=go(async()=>{const lines=[...document.querySelectorAll('#ol .row')].map(r=>{const p=PR.find(x=>x.sku+' · '+x.name===r.children[0].value);if(!p)throw new Error('Оберіть товар зі списку підказок');return{product_id:p.id,qty:+r.children[1].value}}).filter(l=>l.qty>0);await api('order.save',{number:$('#on').value,customer:$('#oc').value,lines});toast('Заявку збережено',1);adm('o')});
+const delO=go(async id=>{if(!confirm('Видалити заявку?'))return;await api('order.del',{id});adm('o')});
+const reopenO=go(async id=>{if(!confirm('Відкрити заявку знову?'))return;await api('order.reopen',{id});adm('o')});
 const delR=go(async id=>{if(!confirm('Видалити накладну?'))return;await api('receipt.del',{id});adm('r')});
 function addL(){$('#rl').insertAdjacentHTML('beforeend',`<div class="row"><input list="pl" placeholder="Товар (артикул чи назва)"><input type="number" inputmode="numeric" placeholder="шт" style="max-width:90px"><button class="x" onclick="this.parentNode.remove()">${ic('x')}</button></div>`)}
 const saveR=go(async()=>{const lines=[...document.querySelectorAll('#rl .row')].map(r=>{const p=PR.find(x=>x.sku+' · '+x.name===r.children[0].value);if(!p)throw new Error('Оберіть товар зі списку підказок');return{product_id:p.id,qty:+r.children[1].value}}).filter(l=>l.qty>0);await api('receipt.save',{number:$('#rn').value,lines});toast('Накладну збережено',1);adm('r')});
