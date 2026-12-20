@@ -1,8 +1,60 @@
-// KAMBERG WMS v8 — API (Cloudflare Pages Functions + D1, binding: DB)
+// KAMBERG WMS v9 — API (Cloudflare Pages Functions + D1, binding: DB)
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
-const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'receipt.reopen', 'wipe', 'loc.gen', 'loc.del', 'order.save', 'order.del', 'order.reopen', 'wh.save', 'crate.gen', 'crate.release']);
+const ADMIN = new Set(['product.save', 'product.import', 'receipt.save', 'receipt.del', 'receipt.reopen', 'wipe', 'loc.gen', 'loc.del', 'order.save', 'order.del', 'order.reopen', 'wh.save', 'crate.gen', 'crate.release',
+  'route.pool', 'route.list', 'route.save', 'route.del', 'route.open', 'route.move', 'route.remove', 'route.add']);
 const all = async (db, sql, ...p) => (await db.prepare(sql).bind(...p).all()).results;
 const one = async (db, sql, ...p) => (await all(db, sql, ...p))[0];
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const qs = (v) => "'" + String(v ?? '').replace(/\0/g, '').replace(/'/g, "''") + "'"; // безпечний текстовий літерал
+const qn = (v) => (v === null || v === undefined ? 'NULL' : String(Number(v)));
+const chunks = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
+const money = (v) => {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+  if (!isFinite(n) || n < 0) throw new Error('Невірна ціна: ' + v);
+  return Math.round(n * 100) / 100;
+};
+
+// Створити/оновити товари пачкою (артикул — ключ). Порожня назва = лишити стару.
+async function upsertProducts(db, rows) {
+  for (const part of chunks(rows, 50)) {
+    await db.prepare('INSERT INTO products(sku,name,price) VALUES ' + part.map((r) => `(${qs(r.sku)},${qs(r.name || r.sku)},${qn(r.price)})`).join(',') +
+      ' ON CONFLICT(sku) DO UPDATE SET name=CASE WHEN excluded.name<>excluded.sku THEN excluded.name ELSE products.name END,price=COALESCE(excluded.price,products.price)').run();
+  }
+}
+
+// Рядки документа: або product_id, або артикул+назва+ціна (нові товари створюються самі). Однакові товари зливаються.
+async function resolveLines(db, lines) {
+  if (!Array.isArray(lines) || !lines.length) throw new Error('Додайте хоча б один рядок');
+  const norm = lines.map((l, i) => {
+    const qty = parseInt(l.qty), sku = String(l.sku ?? '').trim(), name = String(l.name ?? '').trim(), pid = parseInt(l.product_id) || 0;
+    if (!(qty >= 1)) throw new Error('Рядок ' + (i + 1) + ': вкажіть кількість');
+    if (!pid && !sku) throw new Error('Рядок ' + (i + 1) + ': вкажіть артикул');
+    return { product_id: pid, sku, name, price: money(l.price), qty };
+  });
+  const fresh = new Map();
+  for (const l of norm.filter((x) => !x.product_id)) {
+    const o = fresh.get(l.sku) || { sku: l.sku, name: '', price: null };
+    if (l.name) o.name = l.name;
+    if (l.price !== null) o.price = l.price;
+    fresh.set(l.sku, o);
+  }
+  await upsertProducts(db, [...fresh.values()]);
+  const prod = new Map();
+  for (const part of chunks([...fresh.keys()], 50)) for (const p of await all(db, 'SELECT id,sku,price FROM products WHERE sku IN (' + part.map(qs).join(',') + ')')) prod.set('s' + p.sku, p);
+  for (const part of chunks([...new Set(norm.filter((x) => x.product_id).map((x) => x.product_id))], 50)) for (const p of await all(db, 'SELECT id,sku,price FROM products WHERE id IN (' + part.join(',') + ')')) prod.set('i' + p.id, p);
+  const merged = new Map();
+  for (const l of norm) {
+    const p = prod.get(l.product_id ? 'i' + l.product_id : 's' + l.sku);
+    if (!p) throw new Error('Товар не знайдено: ' + (l.sku || l.product_id));
+    const o = merged.get(p.id);
+    if (o) { o.qty += l.qty; if (l.price !== null) o.price = l.price; } else merged.set(p.id, { product_id: p.id, qty: l.qty, price: l.price ?? p.price ?? null });
+  }
+  return [...merged.values()];
+}
+const insLines = (db, table, key, id, lines) => chunks(lines, 80).map((part) =>
+  db.prepare(`INSERT INTO ${table}(${key},product_id,qty,price) VALUES ` + part.map((l) => `(${Number(id)},${Number(l.product_id)},${Number(l.qty)},${qn(l.price)})`).join(',')));
+const SYS = /^(B\d{7}|P\d{6}|C\d{4}|M\d{6}-\d{2}|[LKVW]-.*)$/; // коди, які належать самій системі
 
 // Таблиці створюються автоматично — консоль D1 більше не потрібна
 const SCHEMA = [
@@ -18,6 +70,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS picks(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, line_id INTEGER NOT NULL, product_id INTEGER NOT NULL, box_code TEXT, qty INTEGER NOT NULL, loc TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS crates(code TEXT PRIMARY KEY, status TEXT DEFAULT \'free\', order_id INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY AUTOINCREMENT, pallet_code TEXT NOT NULL, wh_code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP)',
+  // v9: чужі штрихкоди коробок, маршрутні листи
+  'CREATE TABLE IF NOT EXISTS aliases(code TEXT PRIMARY KEY, box_code TEXT NOT NULL)',
+  "CREATE TABLE IF NOT EXISTS routes(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, driver TEXT, car TEXT, rdate TEXT, note TEXT, status TEXT DEFAULT 'draft', created TEXT DEFAULT CURRENT_TIMESTAMP, finished TEXT)",
+  'CREATE TABLE IF NOT EXISTS route_orders(route_id INTEGER NOT NULL, order_id INTEGER NOT NULL, seq INTEGER DEFAULT 0, PRIMARY KEY(route_id,order_id))',
+  'CREATE TABLE IF NOT EXISTS route_loads(id INTEGER PRIMARY KEY AUTOINCREMENT, route_id INTEGER NOT NULL, order_id INTEGER NOT NULL, place INTEGER NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(order_id,place))',
 ];
 const MIGR = [
   "ALTER TABLE receipts ADD COLUMN status TEXT DEFAULT 'open'",
@@ -34,6 +91,11 @@ const MIGR = [
   'ALTER TABLE orders ADD COLUMN lbl_printed INTEGER DEFAULT 0',
   'ALTER TABLE order_lines ADD COLUMN checked INTEGER DEFAULT 0',
   'ALTER TABLE order_lines ADD COLUMN chk_qty INTEGER',
+  'ALTER TABLE products ADD COLUMN price REAL',
+  'ALTER TABLE receipt_lines ADD COLUMN price REAL',
+  'ALTER TABLE order_lines ADD COLUMN price REAL',
+  'ALTER TABLE orders ADD COLUMN route_id INTEGER',
+  'ALTER TABLE orders ADD COLUMN shipped TEXT',
 ];
 let ready = false;
 
@@ -98,22 +160,50 @@ async function moveBoxes(db, ids, loc) {
   return { moved: bx.length, qty: bx.reduce((a, x) => a + x.qty - x.picked, 0) };
 }
 
+async function routeFull(db, id) {
+  const route = await one(db, 'SELECT * FROM routes WHERE id=?', id);
+  if (!route) throw new Error('Маршрутний лист не знайдено');
+  const orders = await all(db, `SELECT o.id,o.number,o.customer,o.places,o.out_loc,o.status,ro.seq,
+    (SELECT COALESCE(SUM(COALESCE(l.chk_qty,l.picked)*COALESCE(l.price,0)),0) FROM order_lines l WHERE l.order_id=o.id) sum,
+    (SELECT COALESCE(SUM(COALESCE(l.chk_qty,l.picked)),0) FROM order_lines l WHERE l.order_id=o.id) qty,
+    (SELECT COUNT(*) FROM route_loads x WHERE x.order_id=o.id AND x.route_id=ro.route_id) loaded,
+    (SELECT GROUP_CONCAT(place) FROM route_loads x WHERE x.order_id=o.id AND x.route_id=ro.route_id) lp
+    FROM route_orders ro JOIN orders o ON o.id=ro.order_id WHERE ro.route_id=? ORDER BY ro.seq,o.id`, id);
+  const tot = { orders: orders.length, places: orders.reduce((a, o) => a + (o.places || 0), 0), loaded: orders.reduce((a, o) => a + o.loaded, 0), sum: orders.reduce((a, o) => a + o.sum, 0) };
+  return { route, orders, tot };
+}
+// Усі місця завантажено → лист у історію, товар списується зі складу (заявки стають «відвантажено»)
+async function finishIfLoaded(db, rid) {
+  const r = await one(db, 'SELECT status FROM routes WHERE id=?', rid);
+  if (!r || r.status !== 'loading') return false;
+  const t = await one(db, `SELECT COUNT(*) n,COALESCE(SUM(o.places),0) p,(SELECT COUNT(*) FROM route_loads WHERE route_id=?1) k FROM route_orders ro JOIN orders o ON o.id=ro.order_id WHERE ro.route_id=?1`, rid);
+  if (!t.n || t.k < t.p) return false;
+  await db.batch([db.prepare("UPDATE routes SET status='done',finished=CURRENT_TIMESTAMP WHERE id=?").bind(rid),
+    db.prepare("UPDATE orders SET status='shipped',shipped=CURRENT_TIMESTAMP WHERE route_id=? AND status='done'").bind(rid)]);
+  return true;
+}
+
 const H = {
   'product.list': (db) => all(db, 'SELECT * FROM products ORDER BY name'),
   'product.save': async (db, b) => {
-    if (!b.sku || !b.name) throw new Error('Потрібні артикул і назва');
-    if (b.id) await db.prepare('UPDATE products SET sku=?,name=? WHERE id=?').bind(b.sku.trim(), b.name.trim(), b.id).run();
-    else await db.prepare('INSERT INTO products(sku,name) VALUES(?,?)').bind(b.sku.trim(), b.name.trim()).run();
+    const sku = String(b.sku || '').trim(), name = String(b.name || '').trim();
+    if (!sku || !name) throw new Error('Потрібні артикул і назва');
+    const price = money(b.price);
+    if (b.id) {
+      if (await one(db, 'SELECT 1 x FROM products WHERE sku=? AND id<>?', sku, b.id)) throw new Error('Артикул ' + sku + ' вже є в іншого товару');
+      await db.prepare('UPDATE products SET sku=?,name=?,price=? WHERE id=?').bind(sku, name, price, b.id).run();
+    } else await upsertProducts(db, [{ sku, name, price }]);
     return { ok: 1 };
   },
-  // масовий імпорт: кожен рядок "артикул;назва" (можна копіювати з Excel)
+  // масовий імпорт: рядки {sku,name,price} (таблицю розбирає сторінка, можна з Excel)
   'product.import': async (db, b) => {
-    const rows = String(b.text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-      const m = l.match(/^([^;\t,]+)[;\t,]\s*(.+)$/);
-      return m && [m[1].trim(), m[2].trim()];
+    const rows = (b.rows || []).map((r, i) => {
+      const sku = String(r.sku || '').trim(), name = String(r.name || '').trim();
+      if (!sku || !name) throw new Error('Рядок ' + (i + 1) + ': потрібні артикул і назва');
+      return { sku, name, price: money(r.price) };
     });
-    if (!rows.length || rows.includes(null)) throw new Error('Кожен рядок має бути: артикул;назва');
-    await db.batch(rows.map((r) => db.prepare('INSERT INTO products(sku,name) VALUES(?,?) ON CONFLICT(sku) DO UPDATE SET name=excluded.name').bind(...r)));
+    if (!rows.length) throw new Error('Немає рядків для імпорту');
+    await upsertProducts(db, rows);
     return { count: rows.length };
   },
   'wh.list': (db) => all(db, 'SELECT * FROM warehouses ORDER BY name'),
@@ -128,11 +218,12 @@ const H = {
     (SELECT COALESCE(SUM(qty),0) FROM boxes WHERE receipt_id=r.id) marked
     FROM receipts r ORDER BY r.id DESC LIMIT 50`),
   'receipt.save': async (db, b) => {
-    if (!b.number || !b.lines?.length) throw new Error('Потрібні номер і хоча б один рядок');
+    if (!String(b.number || '').trim()) throw new Error('Потрібен номер накладної');
+    const lines = await resolveLines(db, b.lines);
     const r = await db.prepare('INSERT INTO receipts(number) VALUES(?)').bind(b.number.trim()).run();
     const id = r.meta.last_row_id;
-    await db.batch(b.lines.map((l) => db.prepare('INSERT INTO receipt_lines(receipt_id,product_id,qty) VALUES(?,?,?)').bind(id, l.product_id, l.qty)));
-    return { id };
+    await db.batch(insLines(db, 'receipt_lines', 'receipt_id', id, lines));
+    return { id, lines: lines.length };
   },
   'receipt.del': async (db, b) => {
     if ((await one(db, 'SELECT COUNT(*) c FROM boxes WHERE receipt_id=?', b.id)).c) throw new Error('По цій накладній вже є коробки — видалити не можна');
@@ -141,7 +232,7 @@ const H = {
   },
   'receipt.get': async (db, b) => ({
     receipt: await one(db, 'SELECT * FROM receipts WHERE id=?', b.id),
-    lines: await all(db, `SELECT l.product_id,l.qty expected,p.name,p.sku,
+    lines: await all(db, `SELECT l.product_id,l.qty expected,l.price,p.name,p.sku,
       COALESCE((SELECT SUM(qty) FROM boxes WHERE receipt_id=l.receipt_id AND product_id=l.product_id),0) marked
       FROM receipt_lines l JOIN products p ON p.id=l.product_id WHERE l.receipt_id=?`, b.id),
   }),
@@ -165,6 +256,33 @@ const H = {
     return all(db, `SELECT b.code,b.qty,p.name,p.sku FROM boxes b JOIN products p ON p.id=b.product_id
       WHERE b.receipt_id=? AND b.product_id=? AND b.id>? ORDER BY b.id`, b.receipt_id, b.product_id, m.mx);
   },
+  // Коробка вже з чужим штрихкодом (виробника чи свій): реєструємо її в системі
+  'receipt.open': async (db) => {
+    const rs = await all(db, "SELECT id,number FROM receipts WHERE COALESCE(status,'open')='open' ORDER BY id DESC LIMIT 20");
+    for (const r of rs) r.lines = await all(db, `SELECT l.product_id,l.qty expected,p.name,p.sku,
+      COALESCE((SELECT SUM(qty) FROM boxes WHERE receipt_id=l.receipt_id AND product_id=l.product_id),0) marked
+      FROM receipt_lines l JOIN products p ON p.id=l.product_id WHERE l.receipt_id=? ORDER BY p.name`, r.id);
+    return rs;
+  },
+  'alias.resolve': async (db, b) => {
+    const c = String(b.code || '').trim(), a = await one(db, 'SELECT box_code FROM aliases WHERE code=?', c);
+    return a ? { box: a.box_code } : { unknown: true };
+  },
+  'box.register': async (db, b) => {
+    const code = String(b.code || '').trim();
+    if (code.length < 3 || code.length > 64 || /[^\x21-\x7E]/.test(code)) throw new Error('Дивний штрихкод: ' + code);
+    if (SYS.test(code)) throw new Error('Цей код належить системі (наклейка WMS), а не чужий штрихкод');
+    if (await one(db, 'SELECT 1 x FROM aliases WHERE code=?', code)) throw new Error('Штрихкод ' + code + ' вже зареєстровано');
+    const qty = parseInt(b.qty), rid = parseInt(b.receipt_id), pid = parseInt(b.product_id);
+    if (!(qty >= 1)) throw new Error('Вкажіть кількість в коробці');
+    const rc = await one(db, 'SELECT status FROM receipts WHERE id=?', rid);
+    if (!rc || (rc.status && rc.status !== 'open')) throw new Error('Накладну завершено або не знайдено');
+    if (!(await one(db, 'SELECT 1 x FROM receipt_lines WHERE receipt_id=? AND product_id=?', rid, pid))) throw new Error('Цього товару немає в накладній');
+    const r = await db.prepare('INSERT INTO boxes(product_id,receipt_id,qty) VALUES(?,?,?)').bind(pid, rid, qty).run();
+    const id = r.meta.last_row_id;
+    await db.batch([db.prepare("UPDATE boxes SET code='B'||printf('%07d',id) WHERE id=?").bind(id), db.prepare("INSERT INTO aliases(code,box_code) SELECT ?,code FROM boxes WHERE id=?").bind(code, id)]);
+    return one(db, 'SELECT b.code,b.qty,p.name,p.sku,? ext FROM boxes b JOIN products p ON p.id=b.product_id WHERE b.id=?', code, id);
+  },
   'receipt.check': (db, b) => check(db, b.id),
   'receipt.finish': async (db, b) => {
     const c = await check(db, b.id);
@@ -185,7 +303,8 @@ const H = {
       COALESCE(SUM(CASE WHEN COALESCE(r.status,'open')<>'open' THEN b.qty END),0) posted,
       COALESCE(SUM(CASE WHEN COALESCE(r.status,'open')='open' THEN b.qty END),0) pending,
       COALESCE(SUM(CASE WHEN pl.status='shipped' THEN b.qty END),0) shipped,
-      COALESCE(SUM(b.picked),0) issued
+      (SELECT COALESCE(SUM(COALESCE(l.chk_qty,l.picked)),0) FROM order_lines l JOIN orders o ON o.id=l.order_id WHERE l.product_id=p.id AND o.status='shipped') issued,
+      (SELECT COALESCE(SUM(l.picked),0) FROM order_lines l JOIN orders o ON o.id=l.order_id WHERE l.product_id=p.id AND o.status<>'shipped') reserved
       FROM boxes b JOIN products p ON p.id=b.product_id JOIN receipts r ON r.id=b.receipt_id
       LEFT JOIN pallets pl ON pl.code=b.pallet_code GROUP BY p.id ORDER BY p.name`),
     dest: await all(db, `SELECT w.name wh,p.name,p.sku,SUM(b.qty) qty,COUNT(*) boxes
@@ -199,7 +318,7 @@ const H = {
     return summary(db, b.pallet);
   },
   wipe: async (db, b) => {
-    const t = ['moves', 'boxes', 'pallets', 'receipt_lines', 'receipts', 'picks', 'order_lines', 'orders', ...(b.all ? ['products', 'warehouses', 'locations', 'crates'] : [])];
+    const t = ['moves', 'aliases', 'route_loads', 'route_orders', 'routes', 'boxes', 'pallets', 'receipt_lines', 'receipts', 'picks', 'order_lines', 'orders', ...(b.all ? ['products', 'warehouses', 'locations', 'crates'] : [])];
     await db.batch([...t.map((x) => db.prepare('DELETE FROM ' + x)), db.prepare("UPDATE crates SET status='free',order_id=NULL")]);
     try { await db.prepare('DELETE FROM sqlite_sequence WHERE name IN (' + t.map(() => '?').join(',') + ')').bind(...t).run(); } catch {}
     return { ok: 1 };
@@ -249,7 +368,7 @@ const H = {
     if (!/^\d{2}$/.test(b.row || '')) throw new Error('Невірний ряд');
     await db.prepare(`DELETE FROM locations WHERE code LIKE ? AND code NOT IN (SELECT loc FROM pallets WHERE loc IS NOT NULL AND status='stored')
       AND code NOT IN (SELECT loc FROM boxes WHERE loc IS NOT NULL AND qty>picked)
-      AND code NOT IN (SELECT out_loc FROM orders WHERE out_loc IS NOT NULL)`).bind((['K', 'V'].includes(b.zone) ? b.zone : 'L') + '-' + b.row + '-%').run();
+      AND code NOT IN (SELECT out_loc FROM orders WHERE out_loc IS NOT NULL AND status='done')`).bind((['K', 'V'].includes(b.zone) ? b.zone : 'L') + '-' + b.row + '-%').run();
     return { ok: 1 };
   },
   'loc.free': async (db) => (await all(db, `SELECT l.code FROM locations l WHERE l.code LIKE 'L-%' AND NOT EXISTS
@@ -284,17 +403,20 @@ const H = {
       (SELECT COUNT(*) FROM orders WHERE status IN ('check','places','print','putaway')) chkN,
       (SELECT COUNT(*) FROM locations WHERE code LIKE 'V-%') outTotal,
       (SELECT COUNT(*) FROM crates) crTotal,
-      (SELECT COUNT(*) FROM crates WHERE status='free') crFree`);
+      (SELECT COUNT(*) FROM crates WHERE status='free') crFree,
+      (SELECT COUNT(*) FROM orders WHERE status='done' AND route_id IS NULL) rtPool,
+      (SELECT COUNT(*) FROM routes WHERE status='loading') rtLoad`);
     d.defN = (await deficits(db)).length;
     return d;
   },
   // ---------- Заявки на збір ----------
   'order.save': async (db, b) => {
-    if (!b.number || !b.lines?.length) throw new Error('Потрібні номер і хоча б один рядок');
+    if (!String(b.number || '').trim()) throw new Error('Потрібен номер заявки');
+    const lines = await resolveLines(db, b.lines);
     const r = await db.prepare('INSERT INTO orders(number,customer) VALUES(?,?)').bind(b.number.trim(), (b.customer || '').trim()).run();
     const id = r.meta.last_row_id;
-    await db.batch(b.lines.map((l) => db.prepare('INSERT INTO order_lines(order_id,product_id,qty) VALUES(?,?,?)').bind(id, l.product_id, l.qty)));
-    return { id };
+    await db.batch(insLines(db, 'order_lines', 'order_id', id, lines));
+    return { id, lines: lines.length };
   },
   'order.del': async (db, b) => {
     if ((await one(db, 'SELECT COUNT(*) c FROM picks WHERE order_id=?', b.id)).c) throw new Error('По заявці вже збирали — видалити не можна');
@@ -302,16 +424,21 @@ const H = {
     return { ok: 1 };
   },
   'order.reopen': async (db, b) => {
+    const o = await one(db, 'SELECT status,route_id FROM orders WHERE id=?', b.id);
+    if (!o) throw new Error('Заявку не знайдено');
+    if (o.status === 'shipped') throw new Error('Заявку вже відвантажено маршрутним листом');
+    if (o.route_id) throw new Error('Спершу приберіть заявку з маршрутного листа');
     await db.batch([db.prepare("UPDATE orders SET status='picking',note=NULL,finished=NULL,handed=NULL,places=NULL,out_loc=NULL,inv_printed=0,lbl_printed=0 WHERE id=?").bind(b.id),
       db.prepare('UPDATE order_lines SET checked=0,chk_qty=NULL WHERE order_id=?').bind(b.id)]);
     return { ok: 1 };
   },
   'order.list': (db) => all(db, `SELECT o.*,(SELECT COALESCE(SUM(qty),0) FROM order_lines WHERE order_id=o.id) need,
-    (SELECT COALESCE(SUM(picked),0) FROM order_lines WHERE order_id=o.id) got FROM orders o ORDER BY o.id DESC LIMIT 60`),
+    (SELECT COALESCE(SUM(picked),0) FROM order_lines WHERE order_id=o.id) got,
+    (SELECT COALESCE(SUM(qty*COALESCE(price,0)),0) FROM order_lines WHERE order_id=o.id) sum FROM orders o ORDER BY o.id DESC LIMIT 80`),
   'order.get': async (db, b) => {
     const order = await one(db, 'SELECT * FROM orders WHERE id=?', b.id);
     if (!order) throw new Error('Заявку не знайдено');
-    const lines = await all(db, `SELECT l.id,l.product_id,l.qty need,l.picked,p.name,p.sku FROM order_lines l JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.id`, b.id);
+    const lines = await all(db, `SELECT l.id,l.product_id,l.qty need,l.picked,l.price,p.name,p.sku FROM order_lines l JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.id`, b.id);
     const locs = await all(db, `SELECT product_id,loc,SUM(qty-picked) qty FROM boxes WHERE loc LIKE 'K-%' AND qty>picked
       AND product_id IN (SELECT product_id FROM order_lines WHERE order_id=?) GROUP BY product_id,loc ORDER BY MIN(id)`, b.id);
     const picks = await all(db, 'SELECT k.id,k.qty,k.loc,k.crate,p.name FROM picks k JOIN products p ON p.id=k.product_id WHERE k.order_id=? ORDER BY k.id DESC LIMIT 8', b.id);
@@ -410,7 +537,7 @@ const H = {
   'check.get': async (db, b) => {
     const order = await one(db, 'SELECT * FROM orders WHERE id=?', b.id);
     if (!order) throw new Error('Заявку не знайдено');
-    const lines = await all(db, `SELECT l.id,l.qty need,l.picked,l.checked,l.chk_qty,p.name,p.sku FROM order_lines l
+    const lines = await all(db, `SELECT l.id,l.qty need,l.picked,l.checked,l.chk_qty,l.price,p.name,p.sku FROM order_lines l
       JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY p.name`, b.id);
     const cr = await all(db, 'SELECT line_id,crate,SUM(qty) qty FROM picks WHERE order_id=? GROUP BY line_id,crate ORDER BY crate', b.id);
     lines.forEach((l) => (l.crates = cr.filter((x) => x.line_id === l.id)));
@@ -433,6 +560,13 @@ const H = {
     if (!['check', 'places'].includes(l.ost)) throw new Error('Вже не можна скасувати');
     await db.batch([db.prepare('UPDATE order_lines SET checked=0,chk_qty=NULL WHERE id=?').bind(b.line_id),
       db.prepare("UPDATE orders SET status='check' WHERE id=?").bind(l.order_id)]);
+    return { ok: 1 };
+  },
+  // усе сходиться: підтвердити всі позиції одним натиском
+  'check.all': async (db, b) => {
+    const o = await one(db, 'SELECT status FROM orders WHERE id=?', b.id);
+    if (!o || o.status !== 'check') throw new Error('Заявка вже не на етапі перевірки позицій');
+    await db.batch([db.prepare('UPDATE order_lines SET checked=1,chk_qty=picked WHERE order_id=? AND checked=0').bind(b.id), db.prepare("UPDATE orders SET status='places' WHERE id=?").bind(b.id)]);
     return { ok: 1 };
   },
   // кількість місць на клієнта; ящики звільняються
@@ -465,8 +599,108 @@ const H = {
     await db.prepare("UPDATE orders SET status='done',out_loc=?,finished=CURRENT_TIMESTAMP WHERE id=?").bind(loc, b.id).run();
     return { ok: 1 };
   },
-  'check.ready': (db) => all(db, "SELECT id,number,customer,places,out_loc,finished,note FROM orders WHERE status='done' ORDER BY finished DESC,id DESC LIMIT 40"),
+  'check.ready': (db) => all(db, `SELECT o.id,o.number,o.customer,o.places,o.out_loc,o.finished,o.note,r.number route,
+    (SELECT COALESCE(SUM(COALESCE(chk_qty,picked)*COALESCE(price,0)),0) FROM order_lines WHERE order_id=o.id) sum
+    FROM orders o LEFT JOIN routes r ON r.id=o.route_id WHERE o.status='done' ORDER BY o.finished DESC,o.id DESC LIMIT 80`),
   'loc.out': (db) => all(db, "SELECT l.code,(SELECT COUNT(*) FROM orders o WHERE o.out_loc=l.code AND o.status='done') n FROM locations l WHERE l.code LIKE 'V-%' ORDER BY l.code LIMIT 300"),
+  // ---------- Маршрутні листи ----------
+  'route.pool': (db) => all(db, `SELECT o.id,o.number,o.customer,o.places,o.out_loc,o.finished,
+    (SELECT COALESCE(SUM(COALESCE(chk_qty,picked)*COALESCE(price,0)),0) FROM order_lines WHERE order_id=o.id) sum
+    FROM orders o WHERE o.status='done' AND o.route_id IS NULL ORDER BY o.out_loc,o.finished`),
+  'route.list': (db, b) => all(db, `SELECT r.*,
+    (SELECT COUNT(*) FROM route_orders WHERE route_id=r.id) n,
+    (SELECT COALESCE(SUM(o.places),0) FROM route_orders ro JOIN orders o ON o.id=ro.order_id WHERE ro.route_id=r.id) places,
+    (SELECT COUNT(*) FROM route_loads WHERE route_id=r.id) loaded,
+    (SELECT COALESCE(SUM(COALESCE(l.chk_qty,l.picked)*COALESCE(l.price,0)),0) FROM route_orders ro JOIN order_lines l ON l.order_id=ro.order_id WHERE ro.route_id=r.id) sum
+    FROM routes r WHERE ${b.hist ? "r.status='done'" : "r.status<>'done'"} ORDER BY r.id DESC LIMIT 60`),
+  'route.get': (db, b) => routeFull(db, b.id),
+  'route.save': async (db, b) => {
+    const ids = [...new Set((b.order_ids || []).map(Number).filter(Number.isInteger))];
+    if (!ids.length) throw new Error('Оберіть хоча б одну заявку');
+    const ok = await all(db, `SELECT id FROM orders WHERE id IN (${ids.join(',')}) AND status='done' AND route_id IS NULL`);
+    if (ok.length !== ids.length) throw new Error('Деякі заявки вже в іншому листі або не завершені');
+    const r = await db.prepare('INSERT INTO routes(driver,car,rdate,note) VALUES(?,?,?,?)').bind((b.driver || '').trim(), (b.car || '').trim(), (b.rdate || '').trim(), (b.note || '').trim()).run();
+    const id = r.meta.last_row_id;
+    await db.batch([db.prepare("UPDATE routes SET number='МЛ-'||printf('%04d',id) WHERE id=?").bind(id),
+      db.prepare(`INSERT INTO route_orders(route_id,order_id,seq) VALUES ${ids.map((o, i) => `(${id},${o},${i + 1})`).join(',')}`),
+      db.prepare(`UPDATE orders SET route_id=${id} WHERE id IN (${ids.join(',')})`)]);
+    return { id };
+  },
+  'route.open': async (db, b) => {
+    const r = await one(db, 'SELECT status,(SELECT COUNT(*) FROM route_orders WHERE route_id=routes.id) n FROM routes WHERE id=?', b.id);
+    if (!r) throw new Error('Маршрутний лист не знайдено');
+    if (r.status !== 'draft') throw new Error('Лист вже відкрито на завантаження або завершено');
+    if (!r.n) throw new Error('У листі немає заявок');
+    await db.prepare("UPDATE routes SET status='loading' WHERE id=?").bind(b.id).run();
+    return { ok: 1 };
+  },
+  'route.del': async (db, b) => {
+    const r = await one(db, 'SELECT status,(SELECT COUNT(*) FROM route_loads WHERE route_id=routes.id) k FROM routes WHERE id=?', b.id);
+    if (!r) throw new Error('Маршрутний лист не знайдено');
+    if (r.status === 'done') throw new Error('Лист вже завершено — він в історії');
+    if (r.k) throw new Error('Частину місць уже завантажено — видалити не можна');
+    await db.batch([db.prepare('UPDATE orders SET route_id=NULL WHERE route_id=?').bind(b.id), db.prepare('DELETE FROM route_orders WHERE route_id=?').bind(b.id), db.prepare('DELETE FROM routes WHERE id=?').bind(b.id)]);
+    return { ok: 1 };
+  },
+  'route.add': async (db, b) => {
+    const r = await one(db, 'SELECT status FROM routes WHERE id=?', b.route_id);
+    if (!r || r.status === 'done') throw new Error('До цього листа додати не можна');
+    const o = await one(db, "SELECT id FROM orders WHERE id=? AND status='done' AND route_id IS NULL", b.order_id);
+    if (!o) throw new Error('Заявка вже в листі або не готова');
+    const mx = (await one(db, 'SELECT COALESCE(MAX(seq),0) m FROM route_orders WHERE route_id=?', b.route_id)).m;
+    await db.batch([db.prepare('INSERT INTO route_orders(route_id,order_id,seq) VALUES(?,?,?)').bind(b.route_id, b.order_id, mx + 1), db.prepare('UPDATE orders SET route_id=? WHERE id=?').bind(b.route_id, b.order_id)]);
+    return routeFull(db, b.route_id);
+  },
+  'route.remove': async (db, b) => {
+    const r = await one(db, 'SELECT status FROM routes WHERE id=?', b.route_id);
+    if (!r || r.status === 'done') throw new Error('З цього листа прибрати не можна');
+    if ((await one(db, 'SELECT COUNT(*) c FROM route_loads WHERE order_id=?', b.order_id)).c) throw new Error('Місця цієї заявки вже завантажено');
+    await db.batch([db.prepare('DELETE FROM route_orders WHERE route_id=? AND order_id=?').bind(b.route_id, b.order_id), db.prepare('UPDATE orders SET route_id=NULL WHERE id=? AND route_id=?').bind(b.order_id, b.route_id)]);
+    await finishIfLoaded(db, b.route_id);
+    return routeFull(db, b.route_id);
+  },
+  'route.move': async (db, b) => {
+    const r = await one(db, 'SELECT status FROM routes WHERE id=?', b.route_id);
+    if (!r || r.status === 'done') throw new Error('Порядок змінити не можна');
+    const l = await all(db, 'SELECT order_id FROM route_orders WHERE route_id=? ORDER BY seq,order_id', b.route_id), i = l.findIndex((x) => x.order_id === parseInt(b.order_id)), j = i + (b.dir < 0 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= l.length) return routeFull(db, b.route_id);
+    [l[i], l[j]] = [l[j], l[i]];
+    await db.batch(l.map((x, k) => db.prepare('UPDATE route_orders SET seq=? WHERE route_id=? AND order_id=?').bind(k + 1, b.route_id, x.order_id)));
+    return routeFull(db, b.route_id);
+  },
+  // ---- завантаження машини (без PIN): скануємо кожне місце — воно зникає зі списку ----
+  'load.list': (db) => all(db, `SELECT r.id,r.number,r.driver,r.car,r.rdate,
+    (SELECT COUNT(*) FROM route_orders WHERE route_id=r.id) n,
+    (SELECT COALESCE(SUM(o.places),0) FROM route_orders ro JOIN orders o ON o.id=ro.order_id WHERE ro.route_id=r.id) places,
+    (SELECT COUNT(*) FROM route_loads WHERE route_id=r.id) loaded
+    FROM routes r WHERE r.status='loading' ORDER BY r.id`),
+  'load.get': async (db, b) => {
+    const d = await routeFull(db, b.id);
+    d.orders.forEach((o) => { const done = new Set((o.lp || '').split(',').filter(Boolean).map(Number)); o.todo = []; for (let p = 1; p <= (o.places || 0); p++) if (!done.has(p)) o.todo.push(p); });
+    return d;
+  },
+  'load.scan': async (db, b) => {
+    const rid = parseInt(b.route_id), r = await one(db, 'SELECT * FROM routes WHERE id=?', rid);
+    if (!r || r.status !== 'loading') throw new Error('Цей лист не на завантаженні');
+    let oid = parseInt(b.order_id), place = parseInt(b.place);
+    if (b.code) {
+      const m = String(b.code).trim().match(/^M(\d{6})-(\d{2})$/);
+      if (!m) throw new Error('Це не транспортна наклейка місця (має починатися з M)');
+      oid = +m[1]; place = +m[2];
+    }
+    const o = await one(db, 'SELECT id,number,customer,places,route_id,status FROM orders WHERE id=?', oid);
+    if (!o) throw new Error('Заявку не знайдено');
+    if (o.route_id !== rid) {
+      const x = o.route_id ? await one(db, 'SELECT number FROM routes WHERE id=?', o.route_id) : null;
+      throw new Error('Заявка № ' + o.number + (x ? ' — в іншому листі (' + x.number + ')' : ' не входить у цей лист'));
+    }
+    if (!(place >= 1 && place <= o.places)) throw new Error('У заявки № ' + o.number + ' немає місця ' + place);
+    if (await one(db, 'SELECT 1 x FROM route_loads WHERE order_id=? AND place=?', oid, place)) throw new Error('Місце ' + place + ' заявки № ' + o.number + ' вже завантажено');
+    await db.prepare('INSERT INTO route_loads(route_id,order_id,place) VALUES(?,?,?)').bind(rid, oid, place).run();
+    const done = await finishIfLoaded(db, rid);
+    const left = (await one(db, `SELECT COALESCE(SUM(o.places),0)-(SELECT COUNT(*) FROM route_loads WHERE route_id=?1) c FROM route_orders ro JOIN orders o ON o.id=ro.order_id WHERE ro.route_id=?1`, rid)).c;
+    return { number: o.number, customer: o.customer, place, places: o.places, left, done };
+  },
   // ---------- Поповнення зони збору ----------
   'repl.list': (db) => deficits(db),
   'repl.sources': async (db, b) => {
@@ -545,10 +779,18 @@ const H = {
     return summary(db, b.pallet);
   },
   info: async (db, b) => {
-    const c = (b.code || '').trim();
+    let c = (b.code || '').trim();
+    const al = await one(db, 'SELECT box_code FROM aliases WHERE code=?', c);
+    if (al) c = al.box_code;
+    if (/^M\d{6}-\d{2}$/.test(c)) {
+      const o = await one(db, 'SELECT o.id,o.number,o.customer,o.places,o.status,o.out_loc,r.number route FROM orders o LEFT JOIN routes r ON r.id=o.route_id WHERE o.id=?', +c.slice(1, 7));
+      if (!o) throw new Error('Не знайдено: ' + c);
+      return { type: 'place', order: o, place: +c.slice(8) };
+    }
     if (c[0] === 'B') {
       const box = await one(db, 'SELECT b.*,p.name,p.sku FROM boxes b JOIN products p ON p.id=b.product_id WHERE b.code=?', c);
       if (!box) throw new Error('Не знайдено: ' + c);
+      box.ext = (await all(db, 'SELECT code FROM aliases WHERE box_code=?', c)).map((x) => x.code);
       return { type: 'box', box };
     }
     if (c[0] === 'P') return { type: 'pallet', ...(await summary(db, c)) };
@@ -601,6 +843,8 @@ export async function onRequestPost({ request, env, params }) {
       for (const q of MIGR) { try { await env.DB.prepare(q).run(); } catch {} }
       ready = true;
     }
+    // чужий штрихкод коробки → наш код коробки
+    if (typeof b.box === 'string' && b.box) { const al = await one(env.DB, 'SELECT box_code FROM aliases WHERE code=?', b.box.trim()); if (al) b.box = al.box_code; }
     return J(await h(env.DB, b));
   } catch (e) { return J({ error: e.message }, 400); }
 }
